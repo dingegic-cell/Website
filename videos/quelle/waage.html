@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+</head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W = 1080, H = 1920;
+const ctx = document.getElementById('c').getContext('2d');
+
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const easeOut = x => 1 - Math.pow(1 - clamp(x), 3);
+const lerp = (a, b, t) => a + (b - a) * t;
+const fadeIn = (t, s, d) => ease((t - s) / d);
+const fadeInOut = (t, s, d, e, d2) => fadeIn(t, s, d) * (1 - fadeIn(t, e, d2));
+
+// ---------- timeline ----------
+const P1_IN = 1.0, P1_OUT = 5.7, P2_IN = 6.1, P2_OUT = 99;
+const ORBS = [
+  { form: 2.3, land: 4.7, target: 0.05, slot: -40 },
+  { form: 7.3, land: 9.7, target: 0.33, slot: 40 },
+];
+const THETA0 = -0.20;               // left pan (stones) is down at start
+const TAG_IN = 10.6;
+const DURATION = 13.8;
+
+// ---------- layout ----------
+const PIV = { x: 540, y: 880 };
+const ARM = 360, HANG = 300;
+
+function thetaAt(t) {
+  let th = THETA0, prev = THETA0;
+  for (const o of ORBS) {
+    if (t < o.land) break;
+    const s = t - o.land;
+    // heavy, damped swing toward new target
+    th = o.target + (prev - o.target) * Math.exp(-s * 2.6) * Math.cos(s * 6.0);
+    prev = o.target;
+  }
+  // idle breathing
+  return th + Math.sin(t * 1.3) * 0.004;
+}
+function beamEnd(th, side) { // side -1 left, +1 right
+  return { x: PIV.x + side * ARM * Math.cos(th), y: PIV.y + side * ARM * Math.sin(th) };
+}
+function panPos(t, side) { const e = beamEnd(thetaAt(t), side); return { x: e.x, y: e.y + HANG }; }
+
+// ---------- static random ----------
+const R = rng(11);
+const particles = Array.from({ length: 70 }, () => ({ x: R() * W, y: R() * H, r: .8 + R() * 2.4, sp: 8 + R() * 22, ph: R() * 6.28, a: .15 + R() * .5 }));
+const stones = [];
+{ const r = rng(23);
+  const spots = [[-70, -38, 50], [0, -46, 58], [68, -36, 48], [-32, -82, 44], [36, -86, 42]];
+  for (const [dx, dy, rad] of spots) {
+    const pts = []; const n = 9;
+    for (let k = 0; k < n; k++) { const a = k / n * 6.283; const rr = rad * (.75 + r() * .35); pts.push([dx + Math.cos(a) * rr, dy + Math.sin(a) * rr * .8]); }
+    stones.push({ pts, shade: 18 + r() * 14 });
+  }
+}
+
+// ---------- drawing ----------
+function progress(t) { // 0 .. 1 overall "light"
+  return clamp(easeOut((t - ORBS[0].land) / 1) * 0.45 + easeOut((t - ORBS[1].land) / 1.2) * 0.55);
+}
+function drawBackground(t, p) {
+  const g = ctx.createRadialGradient(W / 2, 1000, 60, W / 2, 1000, 1250);
+  g.addColorStop(0, `rgb(${lerp(14, 24, p)},${lerp(46, 82, p)},${lerp(34, 58, p)})`);
+  g.addColorStop(.55, '#06190f'); g.addColorStop(1, '#020806');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (const q of particles) {
+    const y = (q.y - t * q.sp + H * 10) % H, tw = .5 + .5 * Math.sin(t * 1.3 + q.ph);
+    ctx.fillStyle = `rgba(232,199,122,${q.a * tw * (.35 + p * .65)})`;
+    ctx.beginPath(); ctx.arc(q.x + Math.sin(t * .4 + q.ph) * 12, y, q.r, 0, 6.283); ctx.fill();
+  }
+}
+function gold(x0, y0, x1, y1) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, '#7a5a22'); g.addColorStop(.3, '#f3d98f'); g.addColorStop(.5, '#c99a45');
+  g.addColorStop(.75, '#5e4216'); g.addColorStop(1, '#b8893a');
+  return g;
+}
+
+function drawStand(alpha) {
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 10;
+  // base
+  ctx.fillStyle = gold(0, 1520, 0, 1580);
+  ctx.beginPath(); ctx.ellipse(PIV.x, 1560, 210, 34, 0, 0, 6.283); ctx.fill();
+  ctx.fillStyle = gold(400, 0, 680, 0);
+  ctx.beginPath(); ctx.moveTo(PIV.x - 120, 1555); ctx.quadraticCurveTo(PIV.x - 30, 1520, PIV.x - 22, 1440);
+  ctx.lineTo(PIV.x + 22, 1440); ctx.quadraticCurveTo(PIV.x + 30, 1520, PIV.x + 120, 1555); ctx.closePath(); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  // pillar
+  ctx.fillStyle = gold(PIV.x - 16, 0, PIV.x + 16, 0); ctx.fillRect(PIV.x - 15, PIV.y - 10, 30, 1440 - PIV.y + 10);
+  for (const y of [1050, 1250, 1430]) { ctx.fillStyle = gold(PIV.x - 26, 0, PIV.x + 26, 0); ctx.beginPath(); ctx.roundRect(PIV.x - 26, y, 52, 18, 8); ctx.fill(); }
+  // top finial: crescent
+  ctx.fillStyle = gold(PIV.x - 30, 0, PIV.x + 30, 0);
+  ctx.save(); ctx.beginPath(); ctx.arc(PIV.x, PIV.y - 70, 30, 0, 6.283); ctx.clip();
+  ctx.beginPath(); ctx.arc(PIV.x, PIV.y - 70, 30, 0, 6.283); ctx.arc(PIV.x + 13, PIV.y - 80, 25, 0, 6.283, true); ctx.fill('evenodd');
+  ctx.restore();
+  ctx.fillStyle = gold(PIV.x - 8, 0, PIV.x + 8, 0); ctx.fillRect(PIV.x - 6, PIV.y - 40, 12, 40);
+  ctx.restore();
+}
+
+function drawPan(cx, cy, alpha, glow) {
+  // chains from beam end are drawn separately; pan bowl here
+  ctx.save(); ctx.globalAlpha = alpha;
+  if (glow > 0) { ctx.shadowColor = `rgba(120,240,180,${glow})`; ctx.shadowBlur = 60 * glow; }
+  ctx.fillStyle = gold(cx - 150, 0, cx + 150, 0);
+  ctx.beginPath(); ctx.moveTo(cx - 150, cy); ctx.quadraticCurveTo(cx, cy + 120, cx + 150, cy); ctx.closePath(); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = gold(0, cy - 10, 0, cy + 10); ctx.beginPath(); ctx.ellipse(cx, cy, 152, 14, 0, 0, 6.283); ctx.fill();
+  ctx.fillStyle = 'rgba(40,25,5,.55)'; ctx.beginPath(); ctx.ellipse(cx, cy + 1, 138, 9, 0, 0, 6.283); ctx.fill();
+  ctx.restore();
+}
+function drawChains(ex, ey, px, py, alpha) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = gold(ex - 150, 0, ex + 150, 0); ctx.lineWidth = 4;
+  for (const dx of [-140, 0, 140]) { ctx.beginPath(); ctx.moveTo(ex, ey + 14); ctx.lineTo(px + dx, py); ctx.stroke(); }
+  ctx.fillStyle = gold(ex - 12, 0, ex + 12, 0); ctx.beginPath(); ctx.arc(ex, ey + 14, 12, 0, 6.283); ctx.fill();
+  ctx.restore();
+}
+function drawStones(px, py, alpha) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(px, py);
+  for (const s of stones) {
+    const g = ctx.createRadialGradient(-10, -60, 5, 0, -40, 120);
+    g.addColorStop(0, `rgb(${s.shade + 30},${s.shade + 30},${s.shade + 28})`); g.addColorStop(1, `rgb(${s.shade},${s.shade},${s.shade - 2})`);
+    ctx.fillStyle = g; ctx.beginPath(); s.pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  ctx.restore();
+}
+function orb(x, y, r, a, t) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const halo = ctx.createRadialGradient(x, y, 0, x, y, r * 4.5);
+  halo.addColorStop(0, `rgba(200,255,225,${.55 * a})`); halo.addColorStop(.3, `rgba(110,230,170,${.25 * a})`); halo.addColorStop(1, 'rgba(60,200,140,0)');
+  ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(x, y, r * 4.5, 0, 6.283); ctx.fill();
+  const core = ctx.createRadialGradient(x - r * .3, y - r * .3, 0, x, y, r);
+  core.addColorStop(0, `rgba(255,255,255,${a})`); core.addColorStop(.5, `rgba(220,255,235,${a})`); core.addColorStop(1, `rgba(140,235,190,${.8 * a})`);
+  ctx.fillStyle = core; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+  // gold sparkle cross
+  ctx.strokeStyle = `rgba(243,217,143,${.6 * a})`; ctx.lineWidth = 2;
+  const L = r * 2.4 * (0.8 + 0.2 * Math.sin(t * 6));
+  ctx.beginPath(); ctx.moveTo(x - L, y); ctx.lineTo(x + L, y); ctx.moveTo(x, y - L); ctx.lineTo(x, y + L); ctx.stroke();
+  ctx.restore();
+}
+const START_Y = 600;
+function orbState(o, t) {
+  if (t < o.form) return null;
+  const pan = panPos(Math.min(t, o.land), 1);
+  const dest = { x: pan.x + o.slot, y: pan.y - 26 };
+  if (t < o.land) {
+    const k = (t - o.form) / (o.land - o.form);
+    const appear = easeOut(k / 0.15);
+    const m = ease(clamp((k - 0.12) / 0.88));
+    // float gently, like a feather
+    const x = lerp(PIV.x, dest.x, m) + Math.sin(k * 9) * 28 * (1 - m);
+    const y = lerp(START_Y, dest.y, m);
+    return { x, y, r: 10 + appear * 10, a: appear, flying: true, k };
+  }
+  const p = panPos(t, 1);
+  return { x: p.x + o.slot, y: p.y - 26, r: 20, a: 1, flying: false };
+}
+const trails = ORBS.map(() => []);
+
+function text(str, x, y, font, color, alpha, glow) {
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 30; }
+  ctx.fillStyle = color; ctx.fillText(str, x, y); ctx.restore();
+}
+function phrase(t, ar, tr, de, a) {
+  if (a <= 0) return;
+  ctx.save(); ctx.translate(0, (1 - a) * 18);
+  text(ar, W / 2, 290, '700 112px Amiri', '#E8C77A', a, 'rgba(232,199,122,.55)');
+  text(tr, W / 2, 425, '600 62px "Cormorant Garamond"', '#F5EFE3', a);
+  text(de, W / 2, 487, 'italic 500 40px "Cormorant Garamond"', 'rgba(245,239,227,.75)', a);
+  ctx.restore();
+}
+
+function draw(t) {
+  const p = progress(t);
+  drawBackground(t, p);
+  text('S E E L E N P R O V I A N T', W / 2, 105, '600 28px "Cormorant Garamond"', 'rgba(232,199,122,.7)', fadeIn(t, .2, 1) * .9);
+
+  phrase(t, 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', 'SubḥānAllāhi wa bi-ḥamdih', 'Gepriesen sei Allah und Ihm gebührt alles Lob', fadeInOut(t, P1_IN, .9, P1_OUT, .5));
+  phrase(t, 'سُبْحَانَ اللَّهِ الْعَظِيمِ', 'SubḥānAllāhil-ʿAẓīm', 'Gepriesen sei Allah, der Gewaltige', fadeInOut(t, P2_IN, .9, P2_OUT, .5));
+
+  const sa = fadeIn(t, .2, 1.0);
+  const th = thetaAt(t);
+  const L = beamEnd(th, -1), Rr = beamEnd(th, 1);
+  const pl = { x: L.x, y: L.y + HANG }, pr = { x: Rr.x, y: Rr.y + HANG };
+
+  drawStand(sa);
+  // beam
+  ctx.save(); ctx.globalAlpha = sa; ctx.translate(PIV.x, PIV.y); ctx.rotate(th);
+  ctx.fillStyle = gold(0, -12, 0, 12); ctx.beginPath(); ctx.roundRect(-ARM - 10, -11, 2 * ARM + 20, 22, 11); ctx.fill();
+  ctx.fillStyle = gold(-26, 0, 26, 0); ctx.beginPath(); ctx.arc(0, 0, 26, 0, 6.283); ctx.fill();
+  ctx.fillStyle = '#E8C77A'; ctx.beginPath(); ctx.arc(0, 0, 9, 0, 6.283); ctx.fill();
+  ctx.restore();
+
+  drawChains(L.x, L.y, pl.x, pl.y, sa);
+  drawChains(Rr.x, Rr.y, pr.x, pr.y, sa);
+  drawStones(pl.x, pl.y + 4, sa);
+  drawPan(pl.x, pl.y, sa, 0);
+
+  // orbs in / onto the right pan
+  ORBS.forEach((o, i) => {
+    const s = orbState(o, t); if (!s) return;
+    if (s.flying) {
+      // sparkle trail (deterministic)
+      for (let j = 1; j <= 10; j++) {
+        const tt = t - j * 0.05; const q = orbState(o, tt); if (!q || !q.flying) continue;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = `rgba(232,199,122,${.35 * (1 - j / 11) * q.a})`; ctx.beginPath(); ctx.arc(q.x, q.y, 4 * (1 - j / 12), 0, 6.283); ctx.fill(); ctx.restore();
+      }
+    }
+    orb(s.x, s.y, s.r, s.a, t);
+  });
+  let glow = 0; for (const o of ORBS) { const s = t - o.land; if (s > 0) glow = Math.max(glow, .35 + .65 * Math.exp(-s * 1.5)); }
+  drawPan(pr.x, pr.y, sa, glow * (0.4 + p * 0.6));
+
+  // impact effects
+  for (const o of ORBS) {
+    const s = t - o.land; if (s < 0 || s > 1.2) continue;
+    const k = s / 1.2;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let j = 0; j < 2; j++) {
+      const kk = clamp(k - j * .12);
+      ctx.strokeStyle = `rgba(232,199,122,${(1 - kk) * .8})`; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(pr.x, pr.y, 150 + kk * 230, 14 + kk * 40, 0, 0, 6.283); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // final rays from right pan
+  const fin = fadeIn(t, ORBS[1].land + .2, 1.2);
+  if (fin > 0) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * 6.283 + t * .07;
+      const gr = ctx.createLinearGradient(pr.x, pr.y, pr.x + Math.cos(a) * 520, pr.y + Math.sin(a) * 520);
+      gr.addColorStop(0, `rgba(240,214,140,${.11 * fin})`); gr.addColorStop(1, 'rgba(240,214,140,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(pr.x, pr.y); ctx.arc(pr.x, pr.y, 520, a - .06, a + .06); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // tagline
+  const e = fadeIn(t, TAG_IN, 1.0);
+  text('Leicht auf der Zunge.', W / 2, 1660, '500 54px "Cormorant Garamond"', '#F5EFE3', e);
+  text('Schwer auf der Waage.', W / 2, 1728, '600 54px "Cormorant Garamond"', '#E8C77A', fadeIn(t, TAG_IN + .6, 1.0), 'rgba(232,199,122,.5)');
+
+  const v = ctx.createRadialGradient(W / 2, H / 2, 500, W / 2, H / 2, 1150);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  const fo = fadeIn(t, DURATION - .6, .6);
+  if (fo > 0) { ctx.fillStyle = `rgba(0,0,0,${fo})`; ctx.fillRect(0, 0, W, H); }
+}
+window.DURATION = DURATION;
+window.HITS = ORBS.map(o => o.land);
+window.FORMS = ORBS.map(o => o.form);
+window.draw = draw;
+</script>
+</body></html>
