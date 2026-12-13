@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="70%">
+      <stop offset="0" stop-color="#2A6B50"/>
+      <stop offset="1" stop-color="#143628"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E8C77A"/>
+      <stop offset="1" stop-color="#B8893A"/>
+    </linearGradient>
+    <mask id="moon">
+      <rect width="1024" height="1024" fill="black"/>
+      <circle cx="500" cy="610" r="92" fill="white"/>
+      <circle cx="538" cy="588" r="80" fill="black"/>
+    </mask>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+<circle cx="512" cy="512" r="470" fill="none" stroke="url(#gold)" stroke-width="5" opacity="0.5"/>
+<g transform="translate(512 430) scale(0.72) translate(-512 -512)">
+  <!-- subtle ring -->
+  
+  <!-- handle -->
+  <path d="M440 330 Q440 250 512 250 Q584 250 584 330" fill="none" stroke="#F5EFE3" stroke-width="28" stroke-linecap="round"/>
+  <!-- side straps -->
+  <rect x="318" y="470" width="44" height="230" rx="22" fill="#E6DCC8"/>
+  <rect x="662" y="470" width="44" height="230" rx="22" fill="#E6DCC8"/>
+  <!-- body -->
+  <rect x="350" y="320" width="324" height="460" rx="110" fill="#F5EFE3"/>
+  <!-- flap -->
+  <path d="M350 430 Q350 320 460 320 L564 320 Q674 320 674 430 L674 470 Q512 530 350 470 Z" fill="#E6DCC8"/>
+  <path d="M350 470 Q512 530 674 470" fill="none" stroke="url(#gold)" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="512" cy="500" r="14" fill="url(#gold)"/>
+  <!-- crescent -->
+  <rect width="1024" height="1024" fill="url(#gold)" mask="url(#moon)"/>
+  <!-- star -->
+  <path transform="translate(566 612) scale(1.2)" d="M0 -26 L7.6 -8 L27 -8 L11.5 3.5 L17 22 L0 11 L-17 22 L-11.5 3.5 L-27 -8 L-7.6 -8 Z" fill="url(#gold)"/>
+  <!-- sparkles -->
+  <path transform="translate(735 300)" d="M0 -22 Q4 -4 22 0 Q4 4 0 22 Q-4 4 -22 0 Q-4 -4 0 -22 Z" fill="#E8C77A" opacity="0.9"/>
+  <path transform="translate(290 360) scale(0.6)" d="M0 -22 Q4 -4 22 0 Q4 4 0 22 Q-4 4 -22 0 Q-4 -4 0 -22 Z" fill="#E8C77A" opacity="0.7"/>
+</g>
+<text x="512" y="760" text-anchor="middle" font-family="Georgia, DejaVu Serif, serif" font-size="74" letter-spacing="3" fill="#F5EFE3">Seelenproviant</text>
+<line x1="392" y1="795" x2="632" y2="795" stroke="url(#gold)" stroke-width="3"/>
+<text x="512" y="840" text-anchor="middle" font-family="Georgia, DejaVu Serif, serif" font-size="24" letter-spacing="7" fill="#E8C77A">KLEINE TATEN · GROSSER LOHN</text>
+</svg>
