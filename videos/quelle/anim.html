@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+</head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W = 1080, H = 1920;
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+
+// ---------- helpers ----------
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const easeOut = x => 1 - Math.pow(1 - clamp(x), 3);
+const lerp = (a, b, t) => a + (b - a) * t;
+const fadeIn = (t, s, d) => ease((t - s) / d);
+
+// ---------- layout ----------
+const OFF = 70;
+const SPOUT = { x: 560, y: 742 + OFF };           // where drops leave the tap
+const HEART = { x: 540, y: 1135 + OFF, s: 1.0 };  // heart centre
+const HEART_TOP_Y = 960 + OFF;                    // where drops hit
+
+// ---------- timeline ----------
+const DROP_START = 1.6, DROP_EVERY = 1.05, N_DROPS = 8;
+const drops = [];
+for (let i = 0; i < N_DROPS; i++) {
+  const t0 = DROP_START + i * DROP_EVERY;   // drop starts forming
+  drops.push({ form: t0, fall: t0 + 0.45, hit: t0 + 0.45 + 0.34 });
+}
+const LAST_HIT = drops[N_DROPS - 1].hit;
+
+function cleanAt(t) { // 0 = black heart, 1 = pure
+  let c = 0;
+  for (const d of drops) c += easeOut((t - d.hit) / 0.8) / N_DROPS;
+  return clamp(c);
+}
+
+// ---------- static random data ----------
+const R = rng(7);
+const particles = Array.from({ length: 70 }, () => ({
+  x: R() * W, y: R() * H, r: 0.8 + R() * 2.4, sp: 8 + R() * 22, ph: R() * 6.28, a: 0.15 + R() * 0.5
+}));
+
+// heart path (classic shape, scaled)
+function heartPath(c, cx, cy, s) {
+  c.beginPath();
+  const w = 300 * s, h = 300 * s;
+  c.moveTo(cx, cy + h * 0.95);
+  c.bezierCurveTo(cx - w * 0.25, cy + h * 0.72, cx - w * 1.05, cy + h * 0.28, cx - w * 1.0, cy - h * 0.25);
+  c.bezierCurveTo(cx - w * 0.96, cy - h * 0.72, cx - w * 0.38, cy - h * 0.88, cx, cy - h * 0.45);
+  c.bezierCurveTo(cx + w * 0.38, cy - h * 0.88, cx + w * 0.96, cy - h * 0.72, cx + w * 1.0, cy - h * 0.25);
+  c.bezierCurveTo(cx + w * 1.05, cy + h * 0.28, cx + w * 0.25, cy + h * 0.72, cx, cy + h * 0.95);
+  c.closePath();
+}
+
+// crust patches: wash away from the top centre downward
+const crust = [];
+{
+  const r = rng(42);
+  for (let i = 0; i < 260; i++) {
+    const x = HEART.x + (r() - .5) * 640, y = HEART.y + (r() - .5) * 600;
+    const dist = Math.hypot((x - HEART.x) * 0.8, y - (HEART_TOP_Y - 20));
+    const pts = []; const n = 7, rad = 26 + r() * 44;
+    for (let k = 0; k < n; k++) { const a = k / n * 6.283; const rr = rad * (0.6 + r() * 0.6); pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); }
+    crust.push({ pts, th: clamp(dist / 640 + (r() - .5) * 0.25, 0.02, 0.98), shade: 8 + r() * 16 });
+  }
+}
+// cracks
+const cracks = [];
+{
+  const r = rng(99);
+  for (let i = 0; i < 38; i++) {
+    let x = HEART.x + (r() - .5) * 560, y = HEART.y + (r() - .5) * 520; const seg = [[x, y]];
+    let a = r() * 6.28;
+    for (let k = 0; k < 6; k++) { a += (r() - .5) * 1.4; x += Math.cos(a) * (18 + r() * 26); y += Math.sin(a) * (18 + r() * 26); seg.push([x, y]); }
+    const dist = Math.hypot((seg[0][0] - HEART.x) * 0.8, seg[0][1] - HEART_TOP_Y);
+    cracks.push({ seg, th: clamp(dist / 640 + (r() - .5) * 0.2, 0.05, 0.95) });
+  }
+}
+// drips running down after each hit
+const drips = [];
+{
+  const r = rng(5);
+  drops.forEach((d, i) => {
+    for (let k = 0; k < 3; k++) drips.push({ t0: d.hit + 0.05 + r() * 0.2, x: HEART.x + (r() - .5) * 380, y0: HEART_TOP_Y + 30 + r() * 60, len: 160 + r() * 260, dur: 1.4 + r() * 0.8 });
+  });
+}
+
+// offscreen for heart
+const off = document.createElement('canvas'); off.width = W; off.height = H; const oc = off.getContext('2d');
+
+// ---------- drawing ----------
+function drawBackground(t, clean) {
+  const g = ctx.createRadialGradient(W / 2, 1050, 60, W / 2, 1050, 1250);
+  g.addColorStop(0, `rgb(${lerp(14, 22, clean)},${lerp(48, 78, clean)},${lerp(36, 56, clean)})`);
+  g.addColorStop(0.55, '#06190f');
+  g.addColorStop(1, '#020806');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // dust
+  for (const p of particles) {
+    const y = (p.y - t * p.sp + H * 10) % H;
+    const tw = 0.5 + 0.5 * Math.sin(t * 1.3 + p.ph);
+    ctx.fillStyle = `rgba(232,199,122,${p.a * tw * (0.35 + clean * 0.65)})`;
+    ctx.beginPath(); ctx.arc(p.x + Math.sin(t * .4 + p.ph) * 12, y, p.r, 0, 6.283); ctx.fill();
+  }
+}
+
+function metal(x0, y0, x1, y1) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, '#5f6d68'); g.addColorStop(0.25, '#e9f2ee'); g.addColorStop(0.45, '#9fb0aa');
+  g.addColorStop(0.7, '#2c3633'); g.addColorStop(1, '#7d8c86');
+  return g;
+}
+function drawFaucet(alpha) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(0, OFF);
+  ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12;
+  // wall flange
+  ctx.fillStyle = metal(0, 540, 0, 680); ctx.beginPath(); ctx.roundRect(150, 552, 46, 120, 12); ctx.fill();
+  // horizontal pipe
+  ctx.fillStyle = metal(0, 578, 0, 646); ctx.beginPath(); ctx.roundRect(180, 580, 330, 66, 22); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  // rings
+  for (const x of [230, 262]) { ctx.fillStyle = metal(0, 570, 0, 656); ctx.beginPath(); ctx.roundRect(x, 570, 16, 86, 6); ctx.fill(); }
+  // valve body + stem
+  ctx.fillStyle = metal(410, 0, 490, 0); ctx.beginPath(); ctx.roundRect(412, 540, 78, 110, 18); ctx.fill();
+  ctx.fillStyle = metal(436, 0, 466, 0); ctx.fillRect(437, 488, 28, 56);
+  // cross handle
+  ctx.fillStyle = metal(0, 470, 0, 500); ctx.beginPath(); ctx.roundRect(372, 470, 158, 26, 13); ctx.fill();
+  for (const x of [372, 516]) { ctx.beginPath(); ctx.arc(x + 7, 483, 17, 0, 6.283); ctx.fill(); }
+  ctx.fillStyle = metal(430, 0, 472, 0); ctx.beginPath(); ctx.arc(451, 466, 22, 0, 6.283); ctx.fill();
+  ctx.fillStyle = 'rgba(232,199,122,.9)'; ctx.beginPath(); ctx.arc(451, 466, 7, 0, 6.283); ctx.fill(); // gold cap
+  // curved spout
+  ctx.lineCap = 'butt'; ctx.lineWidth = 58; ctx.strokeStyle = metal(480, 560, 620, 700);
+  ctx.beginPath(); ctx.moveTo(480, 613); ctx.lineTo(500, 613); ctx.quadraticCurveTo(SPOUT.x, 613, SPOUT.x, 690); ctx.stroke();
+  // spout tip
+  ctx.fillStyle = metal(SPOUT.x - 38, 0, SPOUT.x + 38, 0); ctx.beginPath(); ctx.roundRect(SPOUT.x - 37, 686, 74, 48, 10); ctx.fill();
+  ctx.fillStyle = '#0d1613'; ctx.beginPath(); ctx.ellipse(SPOUT.x, 734, 26, 7, 0, 0, 6.283); ctx.fill();
+  // highlight streaks
+  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(196, 594); ctx.lineTo(500, 594); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(505, 594); ctx.quadraticCurveTo(SPOUT.x - 14, 594, SPOUT.x - 18, 670); ctx.stroke();
+  ctx.restore();
+}
+
+function dropShape(x, y, r, stretch) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - r * stretch);
+  ctx.bezierCurveTo(x + r * 0.2, y - r * stretch * 0.5, x + r, y - r * 0.1, x + r, y + r * 0.35);
+  ctx.arc(x, y + r * 0.35, r, 0, Math.PI);
+  ctx.bezierCurveTo(x - r, y - r * 0.1, x - r * 0.2, y - r * stretch * 0.5, x, y - r * stretch);
+  ctx.closePath();
+}
+function drawDrop(x, y, r, stretch, a) {
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.shadowColor = 'rgba(160,255,210,.8)'; ctx.shadowBlur = 25;
+  const g = ctx.createRadialGradient(x - r * .3, y, 1, x, y + r * .3, r * 1.4);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, '#bdf5dc'); g.addColorStop(1, 'rgba(70,190,140,.85)');
+  ctx.fillStyle = g; dropShape(x, y, r, stretch); ctx.fill();
+  ctx.restore();
+}
+function drawDrops(t) {
+  for (const d of drops) {
+    if (t >= d.form && t < d.fall) {        // forming at tip
+      const k = easeOut((t - d.form) / (d.fall - d.form));
+      drawDrop(SPOUT.x, SPOUT.y + 6 + k * 12, 6 + k * 10, 1.2 + k * 0.6, 1);
+    } else if (t >= d.fall && t < d.hit) {   // falling (gravity)
+      const k = (t - d.fall) / (d.hit - d.fall);
+      const y = lerp(SPOUT.y + 18, HEART_TOP_Y, k * k);
+      drawDrop(SPOUT.x - (SPOUT.x - HEART.x) * k * k * 0.0, y, 16, 1.9 + k * 0.8, 1);
+    }
+    // impact: ripple + splash
+    const s = t - d.hit;
+    if (s >= 0 && s < 0.9) {
+      const k = s / 0.9;
+      ctx.save();
+      for (let j = 0; j < 2; j++) {
+        const kk = clamp(k - j * 0.15);
+        ctx.strokeStyle = `rgba(190,255,225,${(1 - kk) * 0.8})`; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(SPOUT.x, HEART_TOP_Y + 8, 20 + kk * 150, 5 + kk * 28, 0, 0, 6.283); ctx.stroke();
+      }
+      const sr = rng(Math.floor(d.hit * 100));
+      for (let j = 0; j < 9; j++) {
+        const a = -Math.PI * (0.1 + sr() * 0.8), v = 180 + sr() * 260;
+        const x = SPOUT.x + Math.cos(a) * v * s, y = HEART_TOP_Y + Math.sin(a) * v * s + 700 * s * s;
+        ctx.fillStyle = `rgba(210,255,235,${1 - k})`; ctx.beginPath(); ctx.arc(x, y, 3.5 * (1 - k) + 1, 0, 6.283); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+}
+
+function drawHeart(t, clean, appear) {
+  const { x, y } = HEART;
+  const beat = 1 + 0.018 * Math.pow(Math.max(0, Math.sin(t * 5.2)), 8) * (0.3 + clean);
+  // pulse on impact
+  let pulse = 0; for (const d of drops) { const s = t - d.hit; if (s > 0 && s < 0.6) pulse = Math.max(pulse, Math.sin(s / 0.6 * Math.PI)); }
+  const s = (1 + pulse * 0.025) * beat;
+
+  oc.clearRect(0, 0, W, H);
+  oc.save(); oc.translate(x, y); oc.scale(s, s); oc.translate(-x, -y);
+
+  // glow behind
+  const glowA = 0.15 + clean * 0.85;
+  oc.save(); oc.shadowColor = `rgba(90,230,160,${glowA})`; oc.shadowBlur = 40 + clean * 110 + pulse * 40;
+  heartPath(oc, x, y, 1); oc.fillStyle = '#0b2a1d'; oc.fill(); oc.restore();
+
+  // pure heart body: emerald glass
+  heartPath(oc, x, y, 1); oc.save(); oc.clip();
+  const g = oc.createRadialGradient(x - 120, y - 140, 20, x, y + 40, 420);
+  g.addColorStop(0, '#a8ecc6'); g.addColorStop(0.22, '#2aa874'); g.addColorStop(0.6, '#0f6b45'); g.addColorStop(1, '#062b1c');
+  oc.fillStyle = g; oc.fillRect(0, 0, W, H);
+  // inner light veins (gold)
+  oc.strokeStyle = `rgba(240,214,140,${0.08 + clean * 0.12})`; oc.lineWidth = 2;
+  const vr = rng(3);
+  for (let i = 0; i < 9; i++) {
+    oc.beginPath(); let vx = x + (vr() - .5) * 120, vy = y - 160; oc.moveTo(vx, vy);
+    for (let k = 0; k < 6; k++) { vx += (vr() - .5) * 120; vy += 50 + vr() * 30; oc.lineTo(vx, vy); }
+    oc.stroke();
+  }
+  // specular highlight
+  const hl = oc.createRadialGradient(x - 150, y - 170, 5, x - 150, y - 170, 140);
+  hl.addColorStop(0, 'rgba(255,255,255,.55)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+  oc.fillStyle = hl; oc.fillRect(0, 0, W, H);
+
+  // ---- black crust on top ----
+  for (const p of crust) {
+    const a = clamp((p.th - clean) / 0.08);
+    if (a <= 0) continue;
+    oc.fillStyle = `rgba(${p.shade},${p.shade + 2},${p.shade + 1},${a})`;
+    oc.beginPath(); p.pts.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.closePath(); oc.fill();
+  }
+  // base dark layer under patches (fades as whole)
+  oc.globalCompositeOperation = 'source-atop';
+  oc.restore();
+  oc.save(); heartPath(oc, x, y, 1); oc.clip();
+  oc.fillStyle = `rgba(6,8,7,${clamp(1 - clean * 1.6) * 0.85})`; oc.fillRect(0, 0, W, H);
+  // cracks
+  oc.lineWidth = 2.2;
+  for (const c of cracks) {
+    const a = clamp((c.th - clean) / 0.1); if (a <= 0) continue;
+    oc.strokeStyle = `rgba(70,60,55,${a * 0.9})`;
+    oc.beginPath(); c.seg.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.stroke();
+  }
+  // water sheen / drips
+  for (const d of drips) {
+    const k = (t - d.t0) / d.dur; if (k < 0 || k > 1.3) continue;
+    const len = d.len * easeOut(Math.min(k, 1)); const a = k > 1 ? 1 - (k - 1) / 0.3 : 1;
+    const gg = oc.createLinearGradient(0, d.y0, 0, d.y0 + len);
+    gg.addColorStop(0, `rgba(200,255,230,0)`); gg.addColorStop(1, `rgba(220,255,240,${0.7 * a})`);
+    oc.strokeStyle = gg; oc.lineWidth = 5; oc.lineCap = 'round';
+    oc.beginPath(); oc.moveTo(d.x, d.y0); oc.lineTo(d.x + Math.sin(d.y0) * 6, d.y0 + len); oc.stroke();
+    oc.fillStyle = `rgba(230,255,245,${0.8 * a})`; oc.beginPath(); oc.arc(d.x + Math.sin(d.y0) * 6, d.y0 + len, 5, 0, 6.283); oc.fill();
+  }
+  oc.restore();
+  // rim light
+  heartPath(oc, x, y, 1);
+  oc.strokeStyle = `rgba(${lerp(90, 240, clean)},${lerp(110, 214, clean)},${lerp(100, 140, clean)},${0.25 + clean * 0.6})`;
+  oc.lineWidth = 3 + clean * 2; oc.stroke();
+  oc.restore();
+
+  ctx.save(); ctx.globalAlpha = appear; ctx.drawImage(off, 0, 0); ctx.restore();
+
+  // final light burst
+  const fin = fadeIn(t, LAST_HIT + 0.3, 1.2);
+  if (fin > 0) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 14; i++) {
+      const a = i / 14 * 6.283 + t * 0.08;
+      const gr = ctx.createLinearGradient(x, y, x + Math.cos(a) * 560, y + Math.sin(a) * 560);
+      gr.addColorStop(0, `rgba(240,214,140,${0.10 * fin})`); gr.addColorStop(1, 'rgba(240,214,140,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.arc(x, y, 560, a - 0.06, a + 0.06); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+function text(str, x, y, font, color, alpha, glow) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 30; }
+  ctx.fillStyle = color; ctx.fillText(str, x, y); ctx.restore();
+}
+
+function draw(t) {
+  const clean = cleanAt(t);
+  drawBackground(t, clean);
+
+  // title
+  const a1 = fadeIn(t, 0.1, 1.0);
+  ctx.save(); ctx.translate(0, (1 - a1) * 20);
+  text('أَسْتَغْفِرُ ٱللَّٰهَ', W / 2, 290, '700 132px Amiri', '#E8C77A', a1, 'rgba(232,199,122,.55)');
+  text('Astaghfirullāh', W / 2, 420, '600 64px "Cormorant Garamond"', '#F5EFE3', fadeIn(t, 0.5, 1.0));
+  text('Ich bitte Allah um Vergebung', W / 2, 482, 'italic 500 40px "Cormorant Garamond"', 'rgba(245,239,227,.75)', fadeIn(t, 0.8, 1.0));
+  ctx.restore();
+
+  drawFaucet(fadeIn(t, 0.3, 0.9));
+  drawHeart(t, clean, fadeIn(t, 0.4, 1.0));
+  drawDrops(t);
+
+  // counter
+  let hits = drops.filter(d => t >= d.hit).length;
+  if (hits > 0 && t < LAST_HIT + 0.6) text(`× ${hits}`, 850, 1050, '600 54px "Cormorant Garamond"', '#E8C77A', clamp((t - drops[0].hit) / 0.3) * (1 - fadeIn(t, LAST_HIT + 0.2, 0.4)));
+
+  // ending: hadith + source
+  const e = fadeIn(t, LAST_HIT + 0.7, 1.0);
+  text('„… bittet er um Vergebung,', W / 2, 1590, '500 50px "Cormorant Garamond"', '#F5EFE3', e);
+  text('wird sein Herz gereinigt.“', W / 2, 1652, '500 50px "Cormorant Garamond"', '#F5EFE3', e);
+  text('Tirmidhi 3334 · Ibn Mājah 4244', W / 2, 1722, '500 32px "Cormorant Garamond"', '#E8C77A', fadeIn(t, LAST_HIT + 1.1, 0.8));
+
+  // brand
+  text('S E E L E N P R O V I A N T', W / 2, 105, '600 28px "Cormorant Garamond"', 'rgba(232,199,122,.7)', fadeIn(t, 0.2, 1.0) * 0.9);
+
+  // vignette
+  const v = ctx.createRadialGradient(W / 2, H / 2, 500, W / 2, H / 2, 1150);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  // fade out at very end
+  const fo = fadeIn(t, DURATION - 0.6, 0.6);
+  if (fo > 0) { ctx.fillStyle = `rgba(0,0,0,${fo})`; ctx.fillRect(0, 0, W, H); }
+}
+const DURATION = LAST_HIT + 4.2;
+window.DURATION = DURATION; window.HITS = drops.map(d => d.hit); window.FORMS = drops.map(d => d.fall);
+window.draw = draw;
+</script>
+</body></html>
