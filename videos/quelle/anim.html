@@ -300,16 +300,6 @@ function draw(t) {
   drawHeart(t, clean, fadeIn(t, 0.4, 1.0));
   drawDrops(t);
 
-  // counter
-  let hits = drops.filter(d => t >= d.hit).length;
-  if (hits > 0 && t < LAST_HIT + 0.6) text(`× ${hits}`, 850, 1050, '600 54px "Cormorant Garamond"', '#E8C77A', clamp((t - drops[0].hit) / 0.3) * (1 - fadeIn(t, LAST_HIT + 0.2, 0.4)));
-
-  // ending: hadith + source
-  const e = fadeIn(t, LAST_HIT + 0.7, 1.0);
-  text('„… bittet er um Vergebung,', W / 2, 1590, '500 50px "Cormorant Garamond"', '#F5EFE3', e);
-  text('wird sein Herz gereinigt.“', W / 2, 1652, '500 50px "Cormorant Garamond"', '#F5EFE3', e);
-  text('Tirmidhi 3334 · Ibn Mājah 4244', W / 2, 1722, '500 32px "Cormorant Garamond"', '#E8C77A', fadeIn(t, LAST_HIT + 1.1, 0.8));
-
   // brand
   text('S E E L E N P R O V I A N T', W / 2, 105, '600 28px "Cormorant Garamond"', 'rgba(232,199,122,.7)', fadeIn(t, 0.2, 1.0) * 0.9);
 
@@ -321,7 +311,7 @@ function draw(t) {
   const fo = fadeIn(t, DURATION - 0.6, 0.6);
   if (fo > 0) { ctx.fillStyle = `rgba(0,0,0,${fo})`; ctx.fillRect(0, 0, W, H); }
 }
-const DURATION = LAST_HIT + 4.2;
+const DURATION = LAST_HIT + 3.0;
 window.DURATION = DURATION; window.HITS = drops.map(d => d.hit); window.FORMS = drops.map(d => d.fall);
 window.draw = draw;
 </script>
