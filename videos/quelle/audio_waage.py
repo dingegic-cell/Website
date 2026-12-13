@@ -33,6 +33,15 @@ for k, l in enumerate(lands):
     clink = sum(np.sin(2*np.pi*fr*tc) * np.exp(-tc/dc) for fr, dc in [(2210, .25), (3470, .18), (5120, .1)])
     add(clink * 0.05, l + 0.03); add(clink * 0.03, l + 0.16)
 
+
+# transition: soft rising air + gentle glass shimmer
+T0 = 13.0; m = int(2.2 * sr); tt = np.arange(m) / sr
+x = rng.standard_normal(m); hp = x - lowpass(x, 0.85)
+add(hp * np.sin(np.pi * np.clip(tt / 2.2, 0, 1)) ** 2 * 0.22, T0)
+tb = np.arange(int(2.5 * sr)) / sr
+for k2, fr in enumerate([1318.5, 1760, 2637]):
+    add(np.sin(2*np.pi*fr*tb) * np.exp(-tb/0.9) * 0.035, T0 + 0.6 + k2 * 0.12)
+
 # ambient low air
 amb = lowpass(rng.standard_normal(n), 0.99); amb /= np.abs(amb).max()
 out += amb * 0.08 * np.clip(t / 1.5, 0, 1)
