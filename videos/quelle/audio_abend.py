@@ -19,16 +19,15 @@ for c, (f, rate, off) in enumerate([(4600, 1.7, 0.3), (4150, 1.3, 0.9)]):
         for p in range(3):  # 3 pulses per chirp
             pl = int(0.018 * sr); tp = np.arange(pl) / sr
             pulse = np.sin(2 * np.pi * f * tp) * np.sin(np.pi * tp / 0.018) ** 2
-            add(pulse, tt + p * 0.028, 0.035 if c == 0 else 0.025)
-        tt += 1 / rate + rng.uniform(-0.08, 0.08)
-# soft glass chime at each step and at the outro
-tb = np.arange(int(3.5 * sr)) / sr
-def chime(freqs, t0, g):
-    for k, fr in enumerate(freqs):
-        add((np.sin(2*np.pi*fr*tb) + .3*np.sin(2*np.pi*fr*2.01*tb)) * np.exp(-tb / 1.4) * (1 - np.exp(-tb / .01)), t0 + k * .09, g)
-for i, s in enumerate(steps):
-    chime([880 * 2 ** (i / 12 * 2), 1318.5], s + .1, .045)
-chime([659.3, 880, 1318.5], OUTRO + .4, .04)
+            add(pulse, tt + p * 0.028, 0.02 if c == 0 else 0.014)
+        tt += 1 / rate + rng.uniform(-0.25, 0.6) + (rng.uniform(1, 3) if rng.random() < .15 else 0)
+# step transitions: soft airy whoosh (noise only, no pitch)
+def whoosh(t0, L=1.4, g=0.35):
+    m = int(L * sr); tt = np.arange(m) / sr
+    x = rng.standard_normal(m); hp = x - lowpass(x, 0.93)
+    add(lowpass(hp, 0.5) * np.sin(np.pi * np.clip(tt / L, 0, 1)) ** 2, t0, g)
+for s_ in steps: whoosh(s_ - .3)
+whoosh(OUTRO + .2, 2.0, .3)
 # whole mix fades to silence with the lights
 night = np.clip((t - (OUTRO + 0.6)) / 3.0, 0, 1)
 ir_len = int(2.0 * sr); ti = np.arange(ir_len) / sr
