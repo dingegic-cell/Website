@@ -37,7 +37,8 @@ const GROUPS = [
 ];
 const DOME_T = LAST_LAND + 0.4, PALM_T = LAST_LAND + 0.9, TAG_T = LAST_LAND + 1.5;
 const SCENE1_END = LAST_LAND + 3.6;
-const DURATION = SCENE1_END + 12.6;
+const VOX_AR = 0.3, AR_DUR = 8.46, AR_LINES = [0, 3.65, 5.2];
+const DURATION = SCENE1_END + 0.7 + 1.0 + VOX_AR + AR_DUR + 0.9 + 0.8 + 4 * .75 + .4 + 3.8;
 
 // ---------- static ----------
 const R = rng(31);
@@ -316,15 +317,15 @@ function drawScene2(t) {
   const A0 = S2 + 1.0;
   // Arabic hadith
   const ar = ['مَنْ صَلَّى اثْنَتَيْ عَشْرَةَ رَكْعَةً', 'فِي يَوْمٍ وَلَيْلَةٍ', 'بُنِيَ لَهُ بِهِنَّ بَيْتٌ فِي الْجَنَّةِ'];
-  ar.forEach((l, i) => text(l, 540, 450 + i * 92, '700 62px Amiri', '#E8C77A', fadeIn(t, A0 + i * .55, .8), 'rgba(232,199,122,.35)'));
+  ar.forEach((l, i) => text(l, 540, 450 + i * 92, '700 62px Amiri', '#E8C77A', fadeIn(t, A0 + VOX_AR + AR_LINES[i] - .15, .6), 'rgba(232,199,122,.35)'));
   // divider
-  const dv = fadeIn(t, A0 + 1.9, .8);
+  const dv = fadeIn(t, A0 + VOX_AR + AR_DUR + .1, .8);
   ctx.save(); ctx.globalAlpha = dv; ctx.strokeStyle = gold(300, 0, 780, 0); ctx.lineWidth = 2;
-  const half = 200 * easeOut((t - A0 - 1.9) / .8);
+  const half = 200 * easeOut((t - A0 - VOX_AR - AR_DUR - .1) / .8);
   ctx.beginPath(); ctx.moveTo(540 - 28 - half, 770); ctx.lineTo(540 - 28, 770); ctx.moveTo(540 + 28, 770); ctx.lineTo(540 + 28 + half, 770); ctx.stroke();
   ctx.fillStyle = gold(525, 0, 555, 0); star8(ctx, 540, 770, 14, 0); ctx.fill(); ctx.restore();
 
-  const D0 = A0 + 2.5;
+  const D0 = A0 + VOX_AR + AR_DUR + .9;
   text('Der Prophet ﷺ sagte:', 540, 860, 'italic 500 44px "Cormorant Garamond", Amiri', 'rgba(245,239,227,.8)', fadeIn(t, D0, .8));
   const de = [
     ['„Wer an einem Tag und einer Nacht', '#F5EFE3'],
@@ -381,7 +382,7 @@ function draw(t) {
 
 window.DURATION = DURATION;
 window.HITS = bricks.map(b => b.land);
-window.FORMS = [DOME_T, SCENE1_END];
+window.FORMS = [DOME_T, SCENE1_END, S2 + 1.0 + VOX_AR];
 window.draw = draw;
 </script>
 </body></html>

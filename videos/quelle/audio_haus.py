@@ -1,6 +1,6 @@
 import json, numpy as np, wave
 info = json.load(open('timing.json')); D = info['D']; hits = info['hits']
-DOME = hits[-1] + 0.4; TRANS = hits[-1] + 3.6
+DOME = hits[-1] + 0.4; TRANS = hits[-1] + 3.6; VOX = info['forms'][2]
 sr = 44100; n = int(D * sr); out = np.zeros(n); rng = np.random.default_rng(8); t = np.arange(n) / sr
 def add(sig, t0, g=1.0):
     i = int(t0 * sr); j = min(n, i + len(sig))
@@ -36,12 +36,21 @@ x = rng.standard_normal(m); hp = x - lowpass(x, 0.85)
 add(hp * np.sin(np.pi * np.clip(tt / 2.2, 0, 1)) ** 2 * 0.22, TRANS)
 for k2, fr in enumerate([1318.5, 1760, 2637]):
     add(np.sin(2*np.pi*fr*tb) * np.exp(-tb/0.9) * 0.035, TRANS + 0.6 + k2 * 0.12)
+# Arabic voice-over (dry + light room)
+import subprocess
+raw = subprocess.run(['ffmpeg','-v','error','-i','voice/ar_trim.wav','-ac','1','-ar',str(sr),'-f','s16le','-'],capture_output=True).stdout
+vox = np.frombuffer(raw, np.int16).astype(float) / 32768.0
+vox = vox / np.abs(vox).max()
+voice = np.zeros(n); i0 = int(VOX * sr); voice[i0:i0+len(vox)] = vox[:max(0, n-i0)]
 # ambience: gentle breeze
 amb = lowpass(rng.standard_normal(n), 0.99); amb /= np.abs(amb).max()
 out += amb * 0.08 * np.clip(t / 1.5, 0, 1)
 ir_len = int(1.5 * sr); ti = np.arange(ir_len) / sr
 ir = rng.standard_normal(ir_len) * np.exp(-ti / 0.45); ir[0] = 0; ir *= 0.025
 mix = out + np.convolve(out, ir)[:n]
+mix /= np.abs(mix).max() / 0.55          # music-free bed a bit lower
+vir = ir * 0.6
+mix = mix + 0.95 * (voice + np.convolve(voice, vir)[:n])
 mix *= np.clip((D - t) / 0.8, 0, 1); mix /= np.abs(mix).max() / 0.85
 with wave.open('audio.wav', 'wb') as w:
     w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((mix * 32767).astype(np.int16).tobytes())
