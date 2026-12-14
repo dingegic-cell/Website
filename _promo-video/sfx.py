@@ -1,6 +1,6 @@
 """Synthesizes the sound-effect track (no music) timed to video.html. Writes sfx.wav."""
 import numpy as np, wave
-SR = 48000; DUR = 34.0
+SR = 48000; DUR = 35.5
 G0, GSHIFT = 22.5, 4.0   # guarantee scene inserted at 22.5 s; later cues shift by 4 s
 rng = np.random.default_rng(7)
 L = np.zeros(int(SR * DUR)); R = np.zeros_like(L)
@@ -14,6 +14,7 @@ def lowpass(x, cut):  # one-pole, cut may be array
 def highpass(x, cut): return x - lowpass(x, cut)
 def add(t, sig, gain=1.0, pan=0.0, raw=False):
     if not raw and t >= G0: t += GSHIFT
+    if not raw and t >= 25.9: t += 1.5          # price-tag extension of the "made by me" scene
     i = int(t * SR); sig = sig[: max(0, len(L) - i)] * gain
     L[i:i + len(sig)] += sig * np.sqrt((1 - pan) / 2) * 1.414
     R[i:i + len(sig)] += sig * np.sqrt((1 + pan) / 2) * 1.414
@@ -130,6 +131,17 @@ add(24.6, impact(0.85), 0.85, raw=True)                             # Sonst Geld
 add(24.65, ding(), 0.55, raw=True)
 add(25.3, pop(), 0.6, raw=True)                                     # badge
 add(26.25, whoosh(0.45), 0.5, 0.4, raw=True)                        # exit
+
+# ---- price tag (absolute times) ----
+def register():  # cash-register "ka-ching": drawer clack + bright bell
+    n = int(1.2 * SR); x = np.zeros(n)
+    c = shutter(); x[:len(c)] += c * 0.8
+    d = ding(); off = int(0.07 * SR); x[off:] += d[: n - off] * 1.6
+    return x
+add(29.45, whoosh(0.4, bright=0.6), 0.3, -0.3, raw=True)            # Und es kostet nur:
+add(29.78, riser(0.14), 0.35, raw=True)
+add(29.9, impact(0.7), 0.7, raw=True); add(29.92, register(), 0.75, raw=True)   # 4,99 €
+add(30.6, pop(), 0.55, raw=True)                                    # Preise ab 4,99 €
 
 # light room reverb (FFT convolution) + master
 ir_n = int(0.45 * SR); ir = rng.standard_normal(ir_n) * env_exp(ir_n, 0.09); ir = lowpass(ir, 3000); ir /= np.abs(ir).sum() / 6
