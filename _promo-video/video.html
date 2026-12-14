@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Promo-Video</title>
+<style>
+  @font-face { font-family: "Outfit"; src: url("../assets/fonts/outfit-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Outfit"; src: url("../assets/fonts/outfit-latin-ext-wght-normal.woff2") format("woff2"); font-weight: 100 900; unicode-range: U+0100-024F; }
+  @font-face { font-family: "Figtree"; src: url("../assets/fonts/figtree-latin-wght-normal.woff2") format("woff2"); font-weight: 300 900; }
+  html, body { margin: 0; background: #000; }
+  canvas { display: block; width: 360px; height: 640px; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W = 1080, H = 1920, DURATION = 30;
+const cv = document.getElementById("c");
+const ctx = cv.getContext("2d");
+
+/* ---------- helpers ---------- */
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const eOut = p => 1 - Math.pow(1 - p, 3);
+const eOutExpo = p => (p >= 1 ? 1 : 1 - Math.pow(2, -10 * p));
+const eInOut = p => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+const eBack = p => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+const lerp = (a, b, p) => a + (b - a) * p;
+function rnd(seed) { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+const ACC1 = "#7c5cff", ACC2 = "#22d3ee", ACC3 = "#ff4fa3";
+function accentGrad(x0, x1, t) {
+  const g = ctx.createLinearGradient(x0, 0, x1, 0);
+  const s = (Math.sin(t * 1.4) + 1) / 2;
+  g.addColorStop(0, ACC1);
+  g.addColorStop(0.45 + s * 0.15, ACC2);
+  g.addColorStop(1, ACC3);
+  return g;
+}
+
+function font(size, weight = 800, fam = "Outfit") { return `${weight} ${size}px ${fam}`; }
+
+/* Text with animated entrance. opts: size, weight, fam, color ('grad' for gradient), align, t0, dur, from ('up'|'down'|'scale'|'slam'), alpha */
+function text(str, x, y, t, o = {}) {
+  const size = o.size || 120, t0 = o.t0 ?? 0, dur = o.dur ?? 0.45;
+  let p = prog(t, t0, t0 + dur);
+  if (p <= 0) return;
+  ctx.save();
+  ctx.font = font(size, o.weight ?? 800, o.fam || "Outfit");
+  ctx.letterSpacing = (o.ls ?? -0.02 * size) + "px";
+  ctx.textAlign = o.align || "center";
+  ctx.textBaseline = "alphabetic";
+  let dy = 0, sc = 1, a = 1, blur = 0;
+  const from = o.from || "up";
+  if (from === "up") { dy = (1 - eOutExpo(p)) * size * 0.9; a = eOut(p); blur = (1 - eOut(p)) * 18; }
+  if (from === "down") { dy = -(1 - eOutExpo(p)) * size * 0.9; a = eOut(p); blur = (1 - eOut(p)) * 18; }
+  if (from === "scale") { sc = lerp(0.6, 1, eBack(p)); a = eOut(p); blur = (1 - eOut(p)) * 14; }
+  if (from === "slam") { sc = lerp(2.6, 1, eOutExpo(p)); a = clamp(p * 3); blur = (1 - eOutExpo(p)) * 30; }
+  a *= o.alpha ?? 1;
+  ctx.globalAlpha = a;
+  if (blur > 0.4) ctx.filter = `blur(${blur.toFixed(1)}px)`;
+  ctx.translate(x, y + dy);
+  ctx.scale(sc, sc);
+  const w = ctx.measureText(str).width;
+  if (o.color === "grad") {
+    const x0 = ctx.textAlign === "center" ? -w / 2 : 0;
+    ctx.fillStyle = accentGrad(x0, x0 + w, t);
+  } else ctx.fillStyle = o.color || "#fff";
+  if (o.glow) { ctx.shadowColor = o.glow; ctx.shadowBlur = 50; }
+  ctx.fillText(str, 0, 0);
+  ctx.restore();
+  return w;
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+/* ---------- background ---------- */
+const grain = document.createElement("canvas");
+grain.width = 512; grain.height = 512;
+(() => {
+  const g = grain.getContext("2d"), id = g.createImageData(512, 512);
+  for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 22; }
+  g.putImageData(id, 0, 0);
+})();
+
+// scene hue palettes for the moving light blobs
+function sceneColors(t) {
+  if (t < 3) return ["#3b1d7a", "#0e3a5c"];
+  if (t < 7) return ["#5c1238", "#2b1a6b"];
+  if (t < 9.6) return ["#1a2e6b", "#3b1d7a"];
+  if (t < 14) return ["#14151c", "#14151c"];
+  if (t < 18) return ["#3b1d7a", "#5c1238"];
+  if (t < 22.5) return ["#0e3a5c", "#1f4d3a"];
+  if (t < 26.2) return ["#2b1a6b", "#0e3a5c"];
+  return ["#4a1d7a", "#0e4a5c"];
+}
+function background(t) {
+  ctx.fillStyle = "#06060b";
+  ctx.fillRect(0, 0, W, H);
+  const [c1, c2] = sceneColors(t);
+  const blobs = [
+    [c1, W * 0.2 + Math.sin(t * 0.6) * 220, H * 0.28 + Math.cos(t * 0.45) * 180, 900],
+    [c2, W * 0.85 + Math.cos(t * 0.5) * 200, H * 0.75 + Math.sin(t * 0.7) * 220, 1000],
+  ];
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (const [c, x, y, r] of blobs) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, c + "cc"); g.addColorStop(1, c + "00");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  ctx.restore();
+  // fine grid lines for a "tech" feel
+  ctx.save();
+  ctx.globalAlpha = 0.05;
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 1;
+  const off = (t * 40) % 120;
+  for (let y = -120 + off; y < H; y += 120) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  for (let x = 0; x < W; x += 120) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  ctx.restore();
+}
+function overlays(t, frame) {
+  // vignette
+  const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.75);
+  g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0.65)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // grain
+  const ox = Math.floor(rnd(frame) * 512), oy = Math.floor(rnd(frame + 7) * 512);
+  ctx.save(); ctx.translate(-ox, -oy);
+  ctx.fillStyle = ctx.createPattern(grain, "repeat"); ctx.fillRect(ox, oy, W, H);
+  ctx.restore();
+}
+
+/* camera shake on impacts */
+const IMPACTS = [[0.25, 26], [3.5, 12], [8.4, 14], [14.2, 16], [15.0, 16], [15.8, 22], [24.2, 22], [27.3, 20]];
+function shake(t) {
+  let dx = 0, dy = 0;
+  for (const [ti, s] of IMPACTS) {
+    const d = t - ti;
+    if (d >= 0 && d < 0.35) { const k = s * Math.pow(1 - d / 0.35, 2); dx += Math.sin(d * 90) * k; dy += Math.cos(d * 73) * k; }
+  }
+  return [dx, dy];
+}
+
+/* flash frames on hard cuts */
+const FLASHES = [0.25, 3.0, 7.0, 9.6, 14.0, 18.0, 22.5, 24.2, 26.2];
+function flash(t) {
+  for (const f of FLASHES) {
+    const d = t - f;
+    if (d >= 0 && d < 0.18) { ctx.fillStyle = `rgba(255,255,255,${(0.55 * (1 - d / 0.18)).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
+  }
+}
+
+/* generic scene exit: zoom + blur + fade */
+function withExit(t, tEnd, fn) {
+  const p = prog(t, tEnd - 0.25, tEnd);
+  ctx.save();
+  if (p > 0) {
+    ctx.globalAlpha = 1 - eOut(p);
+    ctx.filter = `blur(${(p * 24).toFixed(1)}px)`;
+    ctx.translate(W / 2, H / 2); ctx.scale(1 + p * 0.25, 1 + p * 0.25); ctx.translate(-W / 2, -H / 2);
+  }
+  fn();
+  ctx.restore();
+}
+
+/* ---------- scenes ---------- */
+function s1(t) { // Hook
+  withExit(t, 3.0, () => {
+    text("STOPP.", W / 2, 960, t, { size: 260, t0: 0.12, dur: 0.18, from: "slam", glow: "rgba(124,92,255,0.7)" });
+    text("Nicht weiterscrollen.", W / 2, 1110, t, { size: 66, weight: 600, fam: "Figtree", t0: 1.25, color: "#c9c9d6" });
+    // little scroll-hand indicator crossing out
+    const p = prog(t, 1.7, 2.1);
+    if (p > 0) {
+      ctx.save(); ctx.globalAlpha = eOut(p) * 0.9;
+      ctx.strokeStyle = "#ff4fa3"; ctx.lineWidth = 10; ctx.lineCap = "round";
+      roundRect(W / 2 - 45, 1250, 90, 150, 45); ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = 6; ctx.stroke();
+      const dot = 1280 + ((t * 1.6) % 1) * 60;
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(W / 2, dot, 10, 0, 7); ctx.fill();
+      ctx.strokeStyle = "#ff4fa3"; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(W / 2 - 80, 1240 + (1 - eOut(p)) * 0); ctx.lineTo(W / 2 - 80 + 160 * eOut(p), 1240 + 170 * eOut(p)); ctx.stroke();
+      ctx.restore();
+    }
+  });
+}
+
+function s2(t) { // 2 seconds
+  withExit(t, 7.0, () => {
+    text("Du hast", W / 2, 700, t, { size: 90, weight: 600, fam: "Figtree", t0: 3.1, color: "#c9c9d6" });
+    const gone = prog(t, 6.2, 6.6);
+    ctx.save();
+    if (gone > 0) { ctx.globalAlpha = 1 - gone; ctx.translate((rnd(Math.floor(t * 30)) - 0.5) * 40 * gone, 0); }
+    text("2 Sekunden.", W / 2, 900, t, { size: 170, t0: 3.45, dur: 0.3, from: "scale", color: "grad" });
+    ctx.restore();
+    // countdown bar
+    const pa = prog(t, 3.6, 3.9);
+    if (pa > 0) {
+      const left = 1 - prog(t, 3.9, 6.2);
+      ctx.save(); ctx.globalAlpha = eOut(pa);
+      roundRect(170, 980, 740, 26, 13); ctx.fillStyle = "rgba(255,255,255,0.12)"; ctx.fill();
+      if (left > 0) { roundRect(170, 980, Math.max(26, 740 * left), 26, 13); ctx.fillStyle = left < 0.3 ? "#ff4fa3" : accentGrad(170, 910, t); ctx.fill(); }
+      ctx.font = font(44, 700, "Figtree"); ctx.textAlign = "center"; ctx.fillStyle = "#fff";
+      ctx.fillText((2 * left).toFixed(1).replace(".", ",") + " s", W / 2, 1090);
+      ctx.restore();
+    }
+    text("Dann ist dein Kunde", W / 2, 1300, t, { size: 82, weight: 700, t0: 4.9 });
+    text("weg.", W / 2, 1410, t, { size: 120, weight: 800, t0: 5.35, color: "#ff4fa3" });
+    // swipe-away card ghost
+    const sw = prog(t, 6.35, 6.8);
+    if (sw > 0 && sw < 1) {
+      ctx.save(); ctx.globalAlpha = 0.25 * (1 - sw);
+      roundRect(140, 560 - eInOut(sw) * 1400, 800, 1000, 50); ctx.fillStyle = "#fff"; ctx.fill(); ctx.restore();
+    }
+  });
+}
+
+function s3(t) { // Unless...
+  withExit(t, 9.6, () => {
+    text("Außer …", W / 2, 820, t, { size: 110, weight: 500, fam: "Figtree", t0: 7.1, color: "#c9c9d6" });
+    text("dein Video", W / 2, 1010, t, { size: 150, t0: 7.85 });
+    text("ist richtig gut.", W / 2, 1170, t, { size: 150, t0: 8.35, dur: 0.25, from: "slam", color: "grad" });
+    const p = prog(t, 8.6, 9.1);
+    if (p > 0) {
+      ctx.save(); ctx.strokeStyle = accentGrad(200, 880, t); ctx.lineWidth = 12; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(200, 1225);
+      ctx.quadraticCurveTo(540, 1265, 200 + 680 * eOut(p), 1215); ctx.stroke(); ctx.restore();
+    }
+  });
+}
+
+const CATS = [
+  ["Deine Bäckerei", "🥐", ["#ff9a3c", "#7a2e0e"]],
+  ["Dein Sportverein", "⚽", ["#2ee27a", "#0b3d2a"]],
+  ["Dein Handwerksbetrieb", "🔨", ["#ffb547", "#1d2b45"]],
+  ["Dein Café", "☕", ["#d9a066", "#3a2216"]],
+  ["Dein Fitnessstudio", "💪", ["#ff4d4d", "#2a0b16"]],
+  ["Dein Friseursalon", "✂️", ["#ff7ac6", "#3a1240"]],
+  ["Dein Event", "🎉", ["#a77bff", "#140f3a"]],
+];
+const CAT_START = 9.85, CAT_STEP = 0.55;
+function s4(t) { // showcase
+  withExit(t, 14.0, () => {
+    text("Videos für", W / 2, 330, t, { size: 84, weight: 600, fam: "Figtree", t0: 9.65, color: "#c9c9d6" });
+    const i = Math.floor((t - CAT_START) / CAT_STEP);
+    if (t < CAT_START) return;
+    const idx = Math.min(i, CATS.length - 1);
+    const local = t - (CAT_START + idx * CAT_STEP);
+    const [label, emoji, [ca, cb]] = CATS[idx];
+    const punch = 1 + 0.06 * Math.pow(1 - clamp(local / 0.25), 2);
+    const cx = W / 2, cy = 1000, cw = 800, ch = 1060;
+    ctx.save();
+    ctx.translate(cx, cy); ctx.scale(punch, punch); ctx.rotate((idx % 2 ? 1 : -1) * 0.012); ctx.translate(-cx, -cy);
+    // card shadow
+    ctx.shadowColor = ca + "88"; ctx.shadowBlur = 90;
+    roundRect(cx - cw / 2, cy - ch / 2, cw, ch, 48);
+    const g = ctx.createLinearGradient(0, cy - ch / 2, 0, cy + ch / 2);
+    g.addColorStop(0, ca); g.addColorStop(1, cb);
+    ctx.fillStyle = g; ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.save(); ctx.clip();
+    // bokeh
+    ctx.globalCompositeOperation = "lighter";
+    for (let k = 0; k < 14; k++) {
+      const bx = cx - cw / 2 + rnd(k + idx * 31) * cw + Math.sin(t * 0.8 + k) * 30;
+      const by = cy - ch / 2 + rnd(k * 3 + idx * 17) * ch - (t - CAT_START) * 40 * (0.5 + rnd(k));
+      const br = 20 + rnd(k * 7 + idx) * 80;
+      const bg = ctx.createRadialGradient(bx, by, 0, bx, by, br);
+      bg.addColorStop(0, "rgba(255,255,255,0.35)"); bg.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(bx, by, br, 0, 7); ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
+    // light leak
+    const ll = ctx.createLinearGradient(cx - cw / 2, 0, cx + cw / 2, 0);
+    ll.addColorStop(0, "rgba(255,255,255,0)"); ll.addColorStop(0.5 + Math.sin(local * 5) * 0.2, "rgba(255,240,220,0.18)"); ll.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = ll; ctx.fillRect(cx - cw / 2, cy - ch / 2, cw, ch);
+    // emoji with slow push-in
+    ctx.font = `${240 + local * 60}px "Noto Color Emoji"`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(emoji, cx + Math.sin(t) * 10, cy - 90);
+    // bottom gradient + label
+    const bg2 = ctx.createLinearGradient(0, cy + 100, 0, cy + ch / 2);
+    bg2.addColorStop(0, "rgba(0,0,0,0)"); bg2.addColorStop(1, "rgba(0,0,0,0.7)");
+    ctx.fillStyle = bg2; ctx.fillRect(cx - cw / 2, cy, cw, ch / 2);
+    ctx.restore();
+    ctx.textBaseline = "alphabetic";
+    ctx.font = font(label.length > 18 ? 66 : 80, 800); ctx.letterSpacing = "-1px"; ctx.fillStyle = "#fff"; ctx.textAlign = "center";
+    ctx.fillText(label, cx, cy + ch / 2 - 90);
+    // camera UI
+    ctx.font = font(34, 700, "Figtree"); ctx.textAlign = "left"; ctx.letterSpacing = "2px";
+    if (Math.floor(t * 2) % 2 === 0) { ctx.fillStyle = "#ff3b3b"; ctx.beginPath(); ctx.arc(cx - cw / 2 + 70, cy - ch / 2 + 78, 13, 0, 7); ctx.fill(); }
+    ctx.fillStyle = "#fff"; ctx.fillText("REC", cx - cw / 2 + 96, cy - ch / 2 + 90);
+    ctx.textAlign = "right";
+    const fr = Math.floor((t * 30) % 30), sec = Math.floor(t - CAT_START);
+    ctx.fillText(`00:00:0${sec}:${String(fr).padStart(2, "0")}`, cx + cw / 2 - 60, cy - ch / 2 + 90);
+    ctx.fillText("4K · 60", cx + cw / 2 - 60, cy - ch / 2 + 140);
+    // corner brackets
+    ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 5;
+    const m = 40, L = 60, x0 = cx - cw / 2 + m, y0 = cy - ch / 2 + m, x1 = cx + cw / 2 - m, y1 = cy + ch / 2 - m;
+    for (const [px, py, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) {
+      ctx.beginPath(); ctx.moveTo(px, py + sy * L); ctx.lineTo(px, py); ctx.lineTo(px + sx * L, py); ctx.stroke();
+    }
+    ctx.restore();
+    // progress dots
+    for (let k = 0; k < CATS.length; k++) {
+      ctx.fillStyle = k <= idx ? "#fff" : "rgba(255,255,255,0.25)";
+      ctx.beginPath(); ctx.arc(W / 2 + (k - 3) * 40, 1640, k === idx ? 10 : 7, 0, 7); ctx.fill();
+    }
+    text("… und für DICH.", W / 2, 1780, t, { size: 64, weight: 700, t0: 13.45, color: "grad" });
+  });
+}
+
+function s5(t) { // Modern / Cinematic / KI
+  withExit(t, 18.0, () => {
+    const words = [["Modern.", 14.2, 700], ["Cinematic.", 15.0, 880], ["Mit KI.", 15.8, 1080]];
+    words.forEach(([w, t0, y], i) => {
+      const active = (i === 2 && t >= t0) || (t >= t0 && t < words[i + 1]?.[1]);
+      text(w, W / 2, y, t, { size: 170, t0, dur: 0.2, from: "slam", color: active ? "grad" : "rgba(255,255,255,0.35)", glow: active ? "rgba(124,92,255,0.6)" : null });
+    });
+    text("Ohne teures Filmteam.", W / 2, 1320, t, { size: 66, weight: 600, fam: "Figtree", t0: 16.8, color: "#c9c9d6" });
+  });
+}
+
+function s6(t) { // benefits
+  withExit(t, 22.5, () => {
+    text("Was du bekommst:", W / 2, 520, t, { size: 92, t0: 18.1 });
+    const items = ["Fertig in wenigen Tagen", "Bezahlbar – auch für Vereine", "Für Instagram, TikTok & Website", "Null Aufwand für dich"];
+    items.forEach((it, i) => {
+      const t0 = 18.7 + i * 0.8, y = 760 + i * 210;
+      const p = prog(t, t0, t0 + 0.4);
+      if (p <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = eOut(p);
+      ctx.translate((1 - eOutExpo(p)) * -120, 0);
+      roundRect(110, y - 85, 860, 150, 36);
+      ctx.fillStyle = "rgba(255,255,255,0.07)"; ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.lineWidth = 2; ctx.stroke();
+      // check circle
+      const cp = eBack(prog(t, t0 + 0.08, t0 + 0.38));
+      ctx.save(); ctx.translate(195, y - 10); ctx.scale(cp, cp);
+      ctx.fillStyle = accentGrad(-40, 40, t); ctx.beginPath(); ctx.arc(0, 0, 40, 0, 7); ctx.fill();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 9; ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.beginPath(); ctx.moveTo(-17, 1); ctx.lineTo(-5, 14); ctx.lineTo(18, -12); ctx.stroke();
+      ctx.restore();
+      ctx.font = font(48, 700, "Figtree"); ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.letterSpacing = "-0.5px";
+      ctx.fillText(it, 265, y + 8);
+      ctx.restore();
+    });
+  });
+}
+
+function s7(t) { // meta twist
+  withExit(t, 26.2, () => {
+    text("Übrigens …", W / 2, 720, t, { size: 96, weight: 500, fam: "Figtree", t0: 22.6, color: "#c9c9d6" });
+    text("Dieses Video hier?", W / 2, 900, t, { size: 118, t0: 23.3 });
+    text("Hab ich gemacht.", W / 2, 1080, t, { size: 124, t0: 24.2, dur: 0.22, from: "slam", color: "grad", glow: "rgba(34,211,238,0.5)" });
+    // export notification
+    const p = prog(t, 24.85, 25.25);
+    if (p > 0) {
+      const y = lerp(-220, 120, eOutExpo(p));
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = 40;
+      roundRect(90, y, 900, 170, 44); ctx.fillStyle = "rgba(40,40,52,0.92)"; ctx.fill();
+      ctx.shadowBlur = 0;
+      roundRect(130, y + 35, 100, 100, 26); ctx.fillStyle = accentGrad(130, 230, t); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(167, y + 62); ctx.lineTo(167, y + 108); ctx.lineTo(205, y + 85); ctx.closePath(); ctx.fill();
+      ctx.textAlign = "left"; ctx.font = font(44, 800, "Figtree"); ctx.fillText("Export fertig ✓", 265, y + 78);
+      ctx.font = font(36, 500, "Figtree"); ctx.fillStyle = "#b9b9c8"; ctx.fillText("promo.mp4 · 30 s · 1080×1920", 265, y + 130);
+      ctx.restore();
+    }
+    // render progress ring
+    const r = prog(t, 24.3, 25.0);
+    if (r > 0) {
+      ctx.save(); ctx.globalAlpha = 1 - prog(t, 25.6, 26.0);
+      ctx.lineWidth = 12; ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      ctx.beginPath(); ctx.arc(W / 2, 1400, 90, 0, 7); ctx.stroke();
+      ctx.strokeStyle = accentGrad(450, 630, t); ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(W / 2, 1400, 90, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * eInOut(r)); ctx.stroke();
+      ctx.font = font(48, 800); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(Math.round(eInOut(r) * 100) + "%", W / 2, 1402);
+      ctx.restore();
+    }
+  });
+}
+
+function s8(t) { // CTA
+  text("Dein Unternehmen.", W / 2, 640, t, { size: 94, t0: 26.3, color: "rgba(255,255,255,0.55)" });
+  text("Dein Verein.", W / 2, 780, t, { size: 94, t0: 26.8, color: "rgba(255,255,255,0.55)" });
+  text("Dein Video.", W / 2, 960, t, { size: 170, t0: 27.3, dur: 0.22, from: "slam", color: "grad", glow: "rgba(124,92,255,0.6)" });
+  const p = prog(t, 28.0, 28.4);
+  if (p > 0) {
+    const pulse = 1 + 0.03 * Math.sin((t - 28.4) * 7) * (t > 28.4 ? 1 : 0);
+    const tap = prog(t, 28.9, 29.1), press = tap > 0 && tap < 1 ? 0.94 : 1;
+    ctx.save();
+    ctx.translate(W / 2, 1240); ctx.scale(eBack(p) * pulse * press, eBack(p) * pulse * press);
+    ctx.shadowColor = "rgba(124,92,255,0.8)"; ctx.shadowBlur = 60;
+    roundRect(-400, -85, 800, 170, 85); ctx.fillStyle = accentGrad(-400, 400, t); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.font = font(60, 800); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.letterSpacing = "-1px";
+    ctx.fillText("Jetzt Nachricht schreiben", 0, 4);
+    ctx.restore();
+    // tap ripple
+    const rp = prog(t, 28.9, 29.5);
+    if (rp > 0 && rp < 1) {
+      ctx.save(); ctx.globalAlpha = 0.6 * (1 - rp); ctx.strokeStyle = "#fff"; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(W / 2 + 300, 1250, 30 + rp * 120, 0, 7); ctx.stroke(); ctx.restore();
+    }
+    // finger dot
+    const fp = prog(t, 28.5, 28.9);
+    if (fp > 0 && t < 29.6) {
+      ctx.save(); ctx.globalAlpha = 0.85 * (1 - prog(t, 29.3, 29.6));
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      ctx.beginPath(); ctx.arc(lerp(W / 2 + 460, W / 2 + 300, eOut(fp)), lerp(1520, 1250, eOut(fp)), 34, 0, 7); ctx.fill(); ctx.restore();
+    }
+  }
+  text("Link in Bio · Antwort in 24 h", W / 2, 1440, t, { size: 50, weight: 600, fam: "Figtree", t0: 28.4, color: "#c9c9d6" });
+}
+
+/* ---------- main render ---------- */
+window.render = function (t) {
+  const frame = Math.round(t * 30);
+  ctx.save();
+  ctx.filter = "none"; ctx.globalAlpha = 1;
+  background(t);
+  const [dx, dy] = shake(t);
+  ctx.translate(dx, dy);
+  if (t < 3.0) s1(t);
+  else if (t < 7.0) s2(t);
+  else if (t < 9.6) s3(t);
+  else if (t < 14.0) s4(t);
+  else if (t < 18.0) s5(t);
+  else if (t < 22.5) s6(t);
+  else if (t < 26.2) s7(t);
+  else s8(t);
+  ctx.restore();
+  overlays(t, frame);
+  flash(t);
+  // fade from black at start, to black at end
+  const fin = 1 - prog(t, 0, 0.12), fout = prog(t, 29.6, 30);
+  const a = Math.max(fin, fout);
+  if (a > 0) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, W, H); }
+};
+
+window.ready = (async () => {
+  await Promise.all([
+    document.fonts.load('800 100px "Outfit"'), document.fonts.load('500 100px "Figtree"'),
+    document.fonts.load('700 100px "Figtree"'), document.fonts.load('100px "Noto Color Emoji"', "🥐⚽🔨☕💪✂️🎉"),
+  ]);
+  await document.fonts.ready;
+  render(0);
+  return true;
+})();
+
+// preview mode: open the file in a browser to watch it play
+if (!navigator.webdriver) {
+  const start = performance.now();
+  (function loop() { render(((performance.now() - start) / 1000) % DURATION); requestAnimationFrame(loop); })();
+}
+</script>
+</body>
+</html>
