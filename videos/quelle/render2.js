@@ -5,7 +5,7 @@ const fs = require('fs');
   const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
   await p.goto('file://' + __dirname + '/' + (process.argv[2] || 'anim.html'));
   await p.evaluate(async () => { await document.fonts.load('700 112px Amiri', 'سبحان أستغفر'); await document.fonts.load('600 64px "Cormorant Garamond"'); await document.fonts.load('italic 500 40px "Cormorant Garamond"'); await document.fonts.ready; });
-  const info = await p.evaluate(() => ({ D: DURATION, hits: HITS, forms: FORMS }));
+  const info = await p.evaluate(() => ({ D: DURATION, hits: HITS, forms: FORMS}));
   fs.writeFileSync('timing.json', JSON.stringify(info));
   const N = Math.round(info.D * 30);
   for (let i = 0; i < N; i++) {
