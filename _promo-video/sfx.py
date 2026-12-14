@@ -1,6 +1,13 @@
 """Synthesizes the sound-effect track (no music) timed to video.html. Writes sfx.wav."""
 import numpy as np, wave
-SR = 48000; DUR = 35.5
+import json
+SR = 48000
+TL = json.load(open("timeline.json")); DUR = TL["total"]
+def to_real(d):  # design time -> real time (inverse of the warp in timeline.json)
+    w = TL["warp"]
+    for (r0, d0), (r1, d1) in zip(w, w[1:]):
+        if d <= d1: return r0 + (r1 - r0) * (d - d0) / (d1 - d0)
+    return w[-1][0]
 G0, GSHIFT = 22.5, 4.0   # guarantee scene inserted at 22.5 s; later cues shift by 4 s
 rng = np.random.default_rng(7)
 L = np.zeros(int(SR * DUR)); R = np.zeros_like(L)
@@ -15,6 +22,7 @@ def highpass(x, cut): return x - lowpass(x, cut)
 def add(t, sig, gain=1.0, pan=0.0, raw=False):
     if not raw and t >= G0: t += GSHIFT
     if not raw and t >= 25.9: t += 1.5          # price-tag extension of the "made by me" scene
+    t = to_real(t)
     i = int(t * SR); sig = sig[: max(0, len(L) - i)] * gain
     L[i:i + len(sig)] += sig * np.sqrt((1 - pan) / 2) * 1.414
     R[i:i + len(sig)] += sig * np.sqrt((1 + pan) / 2) * 1.414
