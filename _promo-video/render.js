@@ -20,7 +20,7 @@ const fs = require("fs");
     const out = args[0] || "frames.mp4";
     const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", "30", "-i", "-",
       "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p", out], { stdio: ["pipe", "inherit", "inherit"] });
-    for (let f = 0; f < 30 * 30; f++) {
+    for (let f = 0; f < 34 * 30; f++) {
       const buf = await grab(f / 30);
       if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once("drain", r));
       if (f % 150 === 0) console.log("frame", f);

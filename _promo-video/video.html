@@ -14,7 +14,8 @@
 <body>
 <canvas id="c" width="1080" height="1920"></canvas>
 <script>
-const W = 1080, H = 1920, DURATION = 30;
+const W = 1080, H = 1920, DURATION = 34;
+const G0 = 22.5, G1 = 26.5, GSHIFT = G1 - G0; // guarantee scene; later scenes are shifted by GSHIFT
 const cv = document.getElementById("c");
 const ctx = cv.getContext("2d");
 
@@ -38,6 +39,12 @@ function accentGrad(x0, x1, t) {
   return g;
 }
 
+function goldGrad(x0, x1, t) {
+  const g = ctx.createLinearGradient(x0, 0, x1, 0);
+  const s = (Math.sin(t * 2.2) + 1) / 2;
+  g.addColorStop(0, "#ffb02e"); g.addColorStop(0.35 + s * 0.3, "#fff1b8"); g.addColorStop(1, "#ffc83d");
+  return g;
+}
 function font(size, weight = 800, fam = "Outfit") { return `${weight} ${size}px ${fam}`; }
 
 /* Text with animated entrance. opts: size, weight, fam, color ('grad' for gradient), align, t0, dur, from ('up'|'down'|'scale'|'slam'), alpha */
@@ -65,6 +72,9 @@ function text(str, x, y, t, o = {}) {
   if (o.color === "grad") {
     const x0 = ctx.textAlign === "center" ? -w / 2 : 0;
     ctx.fillStyle = accentGrad(x0, x0 + w, t);
+  } else if (o.color === "gold") {
+    const x0 = ctx.textAlign === "center" ? -w / 2 : 0;
+    ctx.fillStyle = goldGrad(x0, x0 + w, t);
   } else ctx.fillStyle = o.color || "#fff";
   if (o.glow) { ctx.shadowColor = o.glow; ctx.shadowBlur = 50; }
   ctx.fillText(str, 0, 0);
@@ -89,6 +99,7 @@ grain.width = 512; grain.height = 512;
 
 // scene hue palettes for the moving light blobs
 function sceneColors(t) {
+  if (t < 0) return ["#6b4a0e", "#5c2a0e"]; // guarantee scene (gold)
   if (t < 3) return ["#3b1d7a", "#0e3a5c"];
   if (t < 7) return ["#5c1238", "#2b1a6b"];
   if (t < 9.6) return ["#1a2e6b", "#3b1d7a"];
@@ -98,10 +109,10 @@ function sceneColors(t) {
   if (t < 26.2) return ["#2b1a6b", "#0e3a5c"];
   return ["#4a1d7a", "#0e4a5c"];
 }
-function background(t) {
+function background(t, gold = false) {
   ctx.fillStyle = "#06060b";
   ctx.fillRect(0, 0, W, H);
-  const [c1, c2] = sceneColors(t);
+  const [c1, c2] = gold ? sceneColors(-1) : sceneColors(t);
   const blobs = [
     [c1, W * 0.2 + Math.sin(t * 0.6) * 220, H * 0.28 + Math.cos(t * 0.45) * 180, 900],
     [c2, W * 0.85 + Math.cos(t * 0.5) * 200, H * 0.75 + Math.sin(t * 0.7) * 220, 1000],
@@ -137,9 +148,10 @@ function overlays(t, frame) {
 
 /* camera shake on impacts */
 const IMPACTS = [[0.25, 26], [3.5, 12], [8.4, 14], [14.2, 16], [15.0, 16], [15.8, 22], [24.2, 22], [27.3, 20]];
-function shake(t) {
+const G_IMPACTS = [[23.15, 30], [24.6, 22]];
+function shake(t, list = IMPACTS) {
   let dx = 0, dy = 0;
-  for (const [ti, s] of IMPACTS) {
+  for (const [ti, s] of list) {
     const d = t - ti;
     if (d >= 0 && d < 0.35) { const k = s * Math.pow(1 - d / 0.35, 2); dx += Math.sin(d * 90) * k; dy += Math.cos(d * 73) * k; }
   }
@@ -148,8 +160,9 @@ function shake(t) {
 
 /* flash frames on hard cuts */
 const FLASHES = [0.25, 3.0, 7.0, 9.6, 14.0, 18.0, 22.5, 24.2, 26.2];
-function flash(t) {
-  for (const f of FLASHES) {
+const G_FLASHES = [22.5, 23.15, 26.5];
+function flash(t, list = FLASHES) {
+  for (const f of list) {
     const d = t - f;
     if (d >= 0 && d < 0.18) { ctx.fillStyle = `rgba(255,255,255,${(0.55 * (1 - d / 0.18)).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
   }
@@ -326,7 +339,7 @@ function s5(t) { // Modern / Cinematic / KI
 function s6(t) { // benefits
   withExit(t, 22.5, () => {
     text("Was du bekommst:", W / 2, 520, t, { size: 92, t0: 18.1 });
-    const items = ["Fertig in wenigen Tagen", "Bezahlbar – auch für Vereine", "Für Instagram, TikTok & Website", "Null Aufwand für dich"];
+    const items = ["Fertig in max. 24 Stunden", "Bezahlbar – auch für Vereine", "Für Instagram, TikTok & Website", "Null Aufwand für dich"];
     items.forEach((it, i) => {
       const t0 = 18.7 + i * 0.8, y = 760 + i * 210;
       const p = prog(t, t0, t0 + 0.4);
@@ -335,16 +348,17 @@ function s6(t) { // benefits
       ctx.globalAlpha = eOut(p);
       ctx.translate((1 - eOutExpo(p)) * -120, 0);
       roundRect(110, y - 85, 860, 150, 36);
-      ctx.fillStyle = "rgba(255,255,255,0.07)"; ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = i === 0 ? "rgba(255,200,61,0.14)" : "rgba(255,255,255,0.07)"; ctx.fill();
+      ctx.strokeStyle = i === 0 ? "rgba(255,200,61,0.6)" : "rgba(255,255,255,0.12)"; ctx.lineWidth = 2; ctx.stroke();
       // check circle
       const cp = eBack(prog(t, t0 + 0.08, t0 + 0.38));
       ctx.save(); ctx.translate(195, y - 10); ctx.scale(cp, cp);
-      ctx.fillStyle = accentGrad(-40, 40, t); ctx.beginPath(); ctx.arc(0, 0, 40, 0, 7); ctx.fill();
+      ctx.fillStyle = i === 0 ? goldGrad(-40, 40, t) : accentGrad(-40, 40, t); ctx.beginPath(); ctx.arc(0, 0, 40, 0, 7); ctx.fill();
       ctx.strokeStyle = "#fff"; ctx.lineWidth = 9; ctx.lineCap = "round"; ctx.lineJoin = "round";
       ctx.beginPath(); ctx.moveTo(-17, 1); ctx.lineTo(-5, 14); ctx.lineTo(18, -12); ctx.stroke();
       ctx.restore();
       ctx.font = font(48, 700, "Figtree"); ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.letterSpacing = "-0.5px";
+      if (i === 0) ctx.fillStyle = goldGrad(265, 900, t);
       ctx.fillText(it, 265, y + 8);
       ctx.restore();
     });
@@ -367,7 +381,7 @@ function s7(t) { // meta twist
       roundRect(130, y + 35, 100, 100, 26); ctx.fillStyle = accentGrad(130, 230, t); ctx.fill();
       ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(167, y + 62); ctx.lineTo(167, y + 108); ctx.lineTo(205, y + 85); ctx.closePath(); ctx.fill();
       ctx.textAlign = "left"; ctx.font = font(44, 800, "Figtree"); ctx.fillText("Export fertig ✓", 265, y + 78);
-      ctx.font = font(36, 500, "Figtree"); ctx.fillStyle = "#b9b9c8"; ctx.fillText("promo.mp4 · 30 s · 1080×1920", 265, y + 130);
+      ctx.font = font(36, 500, "Figtree"); ctx.fillStyle = "#b9b9c8"; ctx.fillText("promo.mp4 · 34 s · 1080×1920", 265, y + 130);
       ctx.restore();
     }
     // render progress ring
@@ -380,6 +394,63 @@ function s7(t) { // meta twist
       ctx.beginPath(); ctx.arc(W / 2, 1400, 90, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * eInOut(r)); ctx.stroke();
       ctx.font = font(48, 800); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(Math.round(eInOut(r) * 100) + "%", W / 2, 1402);
+      ctx.restore();
+    }
+  });
+}
+
+function sG(t) { // 24h guarantee
+  withExit(t, G1, () => {
+    text("Und das Beste:", W / 2, 400, t, { size: 84, weight: 600, fam: "Figtree", t0: 22.6, color: "#e8dcc0" });
+    const cx = W / 2, cy = 830;
+    // sweeping clock ring
+    const rr = prog(t, 23.35, 26.3);
+    if (rr > 0) {
+      ctx.save(); ctx.lineCap = "round";
+      ctx.lineWidth = 14; ctx.strokeStyle = "rgba(255,200,61,0.15)";
+      ctx.beginPath(); ctx.arc(cx, cy, 330, 0, 7); ctx.stroke();
+      ctx.strokeStyle = goldGrad(cx - 330, cx + 330, t); ctx.shadowColor = "rgba(255,190,60,0.9)"; ctx.shadowBlur = 30;
+      ctx.beginPath(); ctx.arc(cx, cy, 330, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * rr); ctx.stroke();
+      ctx.restore();
+    }
+    // stamp seal
+    const p = prog(t, 23.0, 23.2);
+    if (p > 0) {
+      const sc = lerp(2.6, 1, eOutExpo(p));
+      ctx.save();
+      ctx.globalAlpha = clamp(p * 3);
+      if (p < 1) ctx.filter = `blur(${((1 - eOutExpo(p)) * 25).toFixed(1)}px)`;
+      ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.rotate(-0.12 + (1 - eOutExpo(p)) * -0.5);
+      ctx.shadowColor = "rgba(255,180,40,0.75)"; ctx.shadowBlur = 80;
+      ctx.beginPath(); ctx.arc(0, 0, 270, 0, 7); ctx.fillStyle = goldGrad(-270, 270, t); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(90,50,0,0.55)"; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(0, 0, 250, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 175, 0, 7); ctx.stroke();
+      // rim text
+      const rim = "GARANTIE ★ GARANTIE ★ GARANTIE ★ ";
+      ctx.font = font(36, 800); ctx.fillStyle = "#4a2a00"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.letterSpacing = "0px";
+      const rot = t * 0.35;
+      for (let k = 0; k < rim.length; k++) {
+        const a = rot + (k / rim.length) * Math.PI * 2;
+        ctx.save(); ctx.rotate(a); ctx.translate(0, -212); ctx.fillText(rim[k], 0, 0); ctx.restore();
+      }
+      ctx.fillStyle = "#3a2000";
+      ctx.font = font(40, 800); ctx.letterSpacing = "6px"; ctx.fillText("MAX.", 0, -105);
+      ctx.font = font(190, 900); ctx.letterSpacing = "-8px"; ctx.fillText("24h", 0, 10);
+      ctx.font = font(40, 800); ctx.letterSpacing = "6px"; ctx.fillText("FERTIG", 0, 118);
+      ctx.restore();
+    }
+    text("Am selben Tag fertig.", W / 2, 1320, t, { size: 92, t0: 23.85 });
+    text("Sonst Geld zurück.", W / 2, 1480, t, { size: 112, t0: 24.6, dur: 0.22, from: "slam", color: "gold", glow: "rgba(255,190,60,0.6)" });
+    const pp = prog(t, 25.3, 25.6);
+    if (pp > 0) {
+      ctx.save(); ctx.globalAlpha = eOut(pp);
+      ctx.translate(W / 2, 1650); ctx.scale(eBack(pp), eBack(pp));
+      roundRect(-330, -50, 660, 100, 50); ctx.fillStyle = "rgba(255,200,61,0.16)"; ctx.fill();
+      ctx.strokeStyle = "rgba(255,200,61,0.7)"; ctx.lineWidth = 3; ctx.stroke();
+      ctx.font = font(42, 700, "Figtree"); ctx.fillStyle = "#ffe7a3"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("100 % Geld-zurück-Garantie", 0, 2);
       ctx.restore();
     }
   });
@@ -415,7 +486,18 @@ function s8(t) { // CTA
       ctx.beginPath(); ctx.arc(lerp(W / 2 + 460, W / 2 + 300, eOut(fp)), lerp(1520, 1250, eOut(fp)), 34, 0, 7); ctx.fill(); ctx.restore();
     }
   }
-  text("Link in Bio · Antwort in 24 h", W / 2, 1440, t, { size: 50, weight: 600, fam: "Figtree", t0: 28.4, color: "#c9c9d6" });
+  const bp = prog(t, 28.35, 28.7);
+  if (bp > 0) {
+    ctx.save(); ctx.globalAlpha = eOut(bp);
+    ctx.translate(W / 2, 1460); ctx.scale(eBack(bp), eBack(bp));
+    ctx.shadowColor = "rgba(255,190,60,0.7)"; ctx.shadowBlur = 40;
+    roundRect(-400, -62, 800, 124, 62); ctx.fillStyle = "rgba(40,28,6,0.9)"; ctx.fill();
+    ctx.shadowBlur = 0; ctx.lineWidth = 5; ctx.strokeStyle = goldGrad(-400, 400, t); ctx.stroke();
+    ctx.font = font(48, 800); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.letterSpacing = "-0.5px";
+    ctx.fillStyle = goldGrad(-340, 340, t); ctx.fillText("24 h fertig – oder Geld zurück", 0, 3);
+    ctx.restore();
+  }
+  text("Link in Bio", W / 2, 1620, t, { size: 50, weight: 600, fam: "Figtree", t0: 28.8, color: "#c9c9d6" });
 }
 
 /* ---------- main render ---------- */
@@ -423,9 +505,13 @@ window.render = function (t) {
   const frame = Math.round(t * 30);
   ctx.save();
   ctx.filter = "none"; ctx.globalAlpha = 1;
-  background(t);
-  const [dx, dy] = shake(t);
+  const inG = t >= G0 && t < G1;
+  const tt = t >= G1 ? t - GSHIFT : t; // timeline of the original scenes
+  background(inG ? t : tt, inG);
+  const [dx, dy] = inG ? shake(t, G_IMPACTS) : shake(tt);
   ctx.translate(dx, dy);
+  if (inG) sG(t);
+  else { t = tt;
   if (t < 3.0) s1(t);
   else if (t < 7.0) s2(t);
   else if (t < 9.6) s3(t);
@@ -434,11 +520,13 @@ window.render = function (t) {
   else if (t < 22.5) s6(t);
   else if (t < 26.2) s7(t);
   else s8(t);
+  }
   ctx.restore();
   overlays(t, frame);
-  flash(t);
+  inG ? flash(frame / 30, G_FLASHES) : flash(t);
+  t = frame / 30;
   // fade from black at start, to black at end
-  const fin = 1 - prog(t, 0, 0.12), fout = prog(t, 29.6, 30);
+  const fin = 1 - prog(t, 0, 0.12), fout = prog(t, DURATION - 0.4, DURATION);
   const a = Math.max(fin, fout);
   if (a > 0) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, W, H); }
 };

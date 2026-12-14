@@ -1,6 +1,7 @@
 """Synthesizes the sound-effect track (no music) timed to video.html. Writes sfx.wav."""
 import numpy as np, wave
-SR = 48000; DUR = 30.0
+SR = 48000; DUR = 34.0
+G0, GSHIFT = 22.5, 4.0   # guarantee scene inserted at 22.5 s; later cues shift by 4 s
 rng = np.random.default_rng(7)
 L = np.zeros(int(SR * DUR)); R = np.zeros_like(L)
 
@@ -11,7 +12,8 @@ def lowpass(x, cut):  # one-pole, cut may be array
     for i in range(len(x)): s = (1 - a[i]) * x[i] + a[i] * s; y[i] = s
     return y
 def highpass(x, cut): return x - lowpass(x, cut)
-def add(t, sig, gain=1.0, pan=0.0):
+def add(t, sig, gain=1.0, pan=0.0, raw=False):
+    if not raw and t >= G0: t += GSHIFT
     i = int(t * SR); sig = sig[: max(0, len(L) - i)] * gain
     L[i:i + len(sig)] += sig * np.sqrt((1 - pan) / 2) * 1.414
     R[i:i + len(sig)] += sig * np.sqrt((1 + pan) / 2) * 1.414
@@ -112,8 +114,22 @@ add(26.25, whoosh(0.3, bright=0.6), 0.3, -0.3)
 add(26.75, whoosh(0.3, bright=0.6), 0.3, 0.3)
 add(27.18, riser(0.14), 0.35); add(27.3, impact(1.0), 0.9)   # Dein Video.
 add(28.0, pop(), 0.7)                            # button
+add(28.38, pop(), 0.5); add(28.4, ding(), 0.35)            # gold guarantee badge
 add(28.9, click(), 0.7); add(28.92, pop(), 0.35)            # tap
 add(29.55, whoosh(0.45, bright=0.5), 0.25)
+
+# ---- 24h guarantee scene (absolute times) ----
+add(22.55, whoosh(0.5, bright=0.5), 0.35, -0.3, raw=True)          # Und das Beste:
+add(22.6, riser(0.55), 0.5, raw=True)
+add(23.12, impact(1.1), 1.0, raw=True)                              # stamp
+add(23.12, shutter(), 0.5, raw=True)                                # mechanical stamp clack
+for k in range(6): add(23.45 + k * 0.5, tick(), 0.32, (-1) ** k * 0.25, raw=True)  # clock
+add(23.8, whoosh(0.35), 0.35, 0.3, raw=True)                        # Am selben Tag fertig
+add(24.48, riser(0.14), 0.35, raw=True)
+add(24.6, impact(0.85), 0.85, raw=True)                             # Sonst Geld zurück
+add(24.65, ding(), 0.55, raw=True)
+add(25.3, pop(), 0.6, raw=True)                                     # badge
+add(26.25, whoosh(0.45), 0.5, 0.4, raw=True)                        # exit
 
 # light room reverb (FFT convolution) + master
 ir_n = int(0.45 * SR); ir = rng.standard_normal(ir_n) * env_exp(ir_n, 0.09); ir = lowpass(ir, 3000); ir /= np.abs(ir).sum() / 6
