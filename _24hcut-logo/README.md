@@ -2,7 +2,9 @@
 
 | Datei | Wofür |
 | --- | --- |
-| `24hcut-profilbild.png` | Profilbild für TikTok / Instagram (1080×1080, wird rund zugeschnitten) |
+| `24hcut-profilbild-name.png` | **Profilbild mit Namen** für TikTok / Instagram (1080×1080): goldener Ring als Rahmen, Play-Button und „24hcut“ – empfohlen |
+| `24hcut-profilbild-name-b.png` | Profilbild mit Namen, Variante B: Symbol oben, Name darunter (etwas größer) |
+| `24hcut-profilbild.png` | Profilbild nur mit Symbol (1080×1080) |
 | `24hcut-icon.png` / `.svg` | Symbol mit abgerundeten Ecken (WhatsApp Business, App-Icon, Visitenkarte) |
 | `24hcut-icon-weiss.png` / `.svg` | Symbol ohne Hintergrund, als Wasserzeichen in Videos |
 | `24hcut-logo-hell.png` / `.svg` | Logo mit Schriftzug für **dunkle** Hintergründe |

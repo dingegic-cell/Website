@@ -73,5 +73,23 @@ else:
     # the mask/gradient of the wordmark live in the coordinates of the translated group, so this works
     files["24hcut-logo-gestapelt.svg"] = svg(int(sw), 330, f'<g transform="translate({(sw - 200) / 2:.1f},0)">{BG}{mark()}</g>'
                                             f'<g transform="translate({(sw - ww) / 2:.1f},310)">{wm}</g>', d)
+    # profile pictures WITH the name (TikTok/Instagram crop to a circle; everything stays inside it)
+    PBG = '<rect width="200" height="200" fill="#0d0d16"/><circle cx="100" cy="100" r="100" fill="url(#glow)"/>'
+    play = lambda: (f'<g clip-path="url(#top)">{TRI.format(c="#fff")}</g>'
+                    f'<g clip-path="url(#bot)" transform="translate(2.5,2.5)">{TRI.format(c="#fff")}</g>')
+    _, a24 = glyphs("24h"); _, acut = glyphs("cut"); adv = a24 + acut
+    # A: the gold ring is the frame of the whole picture, play button + name inside
+    sA = 128 / adv
+    wm, d, ww = wordmark(100 - 64, 138, sA, "#ffffff", "pa")
+    files["24hcut-profilbild-name.svg"] = svg(200, 200, PBG
+        + f'<circle cx="100" cy="100" r="88" fill="none" stroke="#ffc83d" stroke-opacity=".16" stroke-width="7"/>'
+        + f'<path d="{arc(100, 100, 88, 0, 300)}" fill="none" stroke="url(#gold)" stroke-width="7" stroke-linecap="round"/>'
+        + '<circle cx="100" cy="12" r="4" fill="#fff2c4"/>'
+        + '<g transform="translate(100,72) scale(.62) translate(-104,-100)">' + play() + '</g>' + wm, d)
+    # B: icon (ring + play) on top, name below
+    sB = 140 / adv
+    wm, d, ww = wordmark(100 - 70, 152, sB, "#ffffff", "pb")
+    files["24hcut-profilbild-name-b.svg"] = svg(200, 200, PBG
+        + '<g transform="translate(100,74) scale(.52) translate(-100,-100)">' + mark() + '</g>' + wm, d)
 for n, c in files.items(): open(n, "w").write(c)
 print(", ".join(files))
