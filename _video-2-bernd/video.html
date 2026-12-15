@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>24hcut – Bäcker Bernd</title>
+<style>
+  @font-face { font-family: "Outfit"; src: url("../assets/fonts/outfit-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Figtree"; src: url("../assets/fonts/figtree-latin-wght-normal.woff2") format("woff2"); font-weight: 300 900; }
+  @font-face { font-family: "Figtree"; src: url("../assets/fonts/figtree-latin-ext-wght-normal.woff2") format("woff2"); font-weight: 300 900; unicode-range: U+0100-024F; }
+  html, body { margin: 0; background: #000; }
+  canvas { display: block; width: 360px; height: 640px; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script src="timeline.js" onerror="void 0"></script>
+<script>
+/* Chat story: a baker asks an agency and then 24hcut for an ad video.
+   All times below are "design" times; timeline.js (made from the voice-over) can warp them. */
+const W = 1080, H = 1920, DURATION = 29.5;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const eOut = p => 1 - Math.pow(1 - p, 3);
+const eOutExpo = p => (p >= 1 ? 1 : 1 - Math.pow(2, -10 * p));
+const eBack = p => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+const eInOut = p => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+const lerp = (a, b, p) => a + (b - a) * p;
+const rnd = s => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const F = (size, w = 600, fam = "Figtree") => `${w} ${size}px "${fam}", "Noto Color Emoji"`;
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function gold(x0, x1) { const g = ctx.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, "#ffb02e"); g.addColorStop(.5, "#ffe9a8"); g.addColorStop(1, "#ffc83d"); return g; }
+function brand(x0, x1) { const g = ctx.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, "#7c5cff"); g.addColorStop(1, "#5b8cff"); return g; }
+
+/* ---------- script ---------- */
+const CHATS = [
+  { name: "Werbeagentur Premium", sub: "Antwortet in 3–5 Werktagen", avatar: "agency" },
+  { name: "24hcut ⚡", sub: "Antwortet sofort", avatar: "24hcut" },
+];
+// side: r = Bernd (me), l = other. typing: when the "…" bubble starts. fx: special effects
+const MSGS = [
+  { t: 2.2, chat: 0, side: "r", text: "Hi! Ich brauch ein Werbevideo für meine Bäckerei 🥐" },
+  { t: 4.4, chat: 0, side: "l", typing: 3.5, text: "Sehr gerne! Wir starten mit einem Kick-off-Meeting 🤝" },
+  { t: 6.3, chat: 0, side: "l", typing: 5.6, text: "Danach Moodboard, Storyboard, Casting, Drehtag und 3 Feedbackschleifen …" },
+  { t: 8.5, chat: 0, side: "l", typing: 7.6, text: "Fertig in 8 Wochen. 4.800 € zzgl. MwSt. 🙂", fx: "shock" },
+  { t: 10.2, chat: 0, side: "r", text: "Für 30 Sekunden Croissant?! 😳" },
+  { t: 11.6, chat: 0, side: "r", text: "Ich verkauf Brötchen, keine Aktien.", fx: "laugh" },
+  { t: 13.6, chat: 1, side: "r", text: "Hi! Ich brauch ein Werbevideo 🥐" },
+  { t: 15.0, chat: 1, side: "l", typing: 14.4, text: "Klar! Schick mir 3 Fotos 📸" },
+  { t: 16.3, chat: 1, side: "r", type: "photos" },
+  { t: 17.5, chat: 1, type: "divider", text: "Am nächsten Morgen ☀️" },
+  { t: 18.3, chat: 1, side: "l", type: "video" },
+  { t: 19.6, chat: 1, side: "l", text: "Fertig 🎬" },
+  { t: 20.9, chat: 1, side: "r", text: "WAS?! 😳 Was kostet das?" },
+  { t: 22.5, chat: 1, side: "l", typing: 21.7, text: "4,99 €", fx: "price" },
+  { t: 23.9, chat: 1, side: "r", text: "Mir ist grad mein Croissant runtergefallen 🥐💀", fx: "drop" },
+];
+const SWITCH = 12.9;      // chat 1 slides in
+const END = 25.6;         // end card
+
+/* ---------- assets ---------- */
+const imgs = {};
+function load(name, src) { return new Promise(r => { const i = new Image(); i.onload = () => { imgs[name] = i; r(); }; i.onerror = r; i.src = src; }); }
+const grain = document.createElement("canvas"); grain.width = grain.height = 512;
+(() => { const g = grain.getContext("2d"), d = g.createImageData(512, 512);
+  for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 16; } g.putImageData(d, 0, 0); })();
+
+/* ---------- layout of messages ---------- */
+const MAXW = 690, PADX = 38, PADY = 26, LH = 60, FS = 46, GAP = 22;
+function wrap(text, size, weight) {
+  ctx.font = F(size, weight);
+  const words = text.split(" "), lines = []; let cur = "";
+  for (const w of words) { const test = cur ? cur + " " + w : w; if (ctx.measureText(test).width > MAXW && cur) { lines.push(cur); cur = w; } else cur = test; }
+  lines.push(cur); return lines;
+}
+function measure(m) {
+  if (m._h) return m;
+  if (m.type === "photos") { m._w = 3 * 190 + 2 * 12 + 24; m._h = 190 + 24; }
+  else if (m.type === "video") { m._w = 360; m._h = 600; }
+  else if (m.type === "divider") { m._w = 0; m._h = 90; }
+  else {
+    const big = m.fx === "price", size = big ? 96 : FS, weight = big ? 800 : 600;
+    m._lines = wrap(m.text, size, weight); m._size = size; m._weight = weight; m._lh = big ? 110 : LH;
+    ctx.font = F(size, weight);
+    m._w = Math.max(...m._lines.map(l => ctx.measureText(l).width)) + PADX * 2;
+    m._h = m._lines.length * m._lh + PADY * 2;
+  }
+  return m;
+}
+const TYPING = { _w: 170, _h: 96 };
+
+function drawBubble(m, x, y, a, t) {
+  const right = m.side === "r";
+  ctx.save(); ctx.globalAlpha *= a;
+  if (m.type === "photos") {
+    rr(x, y, m._w, m._h, 40); ctx.fillStyle = brand(x, x + m._w); ctx.fill();
+    const em = ["🥐", "🍞", "🏪"], cols = [["#ffb36b", "#a8541b"], ["#e8c48f", "#7a4a1d"], ["#ff8f6b", "#6b2a3a"]];
+    em.forEach((e, i) => {
+      const px = x + 12 + i * 202, py = y + 12, p = eBack(prog(t, m.t + i * 0.12, m.t + i * 0.12 + 0.3));
+      ctx.save(); ctx.translate(px + 95, py + 95); ctx.scale(p, p); ctx.translate(-95, -95);
+      rr(0, 0, 190, 190, 28); const g = ctx.createLinearGradient(0, 0, 0, 190); g.addColorStop(0, cols[i][0]); g.addColorStop(1, cols[i][1]); ctx.fillStyle = g; ctx.fill();
+      ctx.font = `110px "Noto Color Emoji"`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(e, 95, 102);
+      ctx.restore();
+    });
+  } else if (m.type === "video") {
+    rr(x, y, m._w, m._h, 40); ctx.fillStyle = "#24242e"; ctx.fill();
+    ctx.save(); rr(x + 12, y + 12, m._w - 24, m._h - 24, 30); ctx.clip();
+    const g = ctx.createLinearGradient(0, y, 0, y + m._h); g.addColorStop(0, "#ffb347"); g.addColorStop(1, "#7a2e0e"); ctx.fillStyle = g; ctx.fillRect(x, y, m._w, m._h);
+    for (let k = 0; k < 9; k++) { const bx = x + rnd(k) * m._w, by = y + rnd(k + 9) * m._h - (t * 20) % 80, br = 20 + rnd(k + 3) * 50;
+      const bg = ctx.createRadialGradient(bx, by, 0, bx, by, br); bg.addColorStop(0, "rgba(255,255,255,.35)"); bg.addColorStop(1, "rgba(255,255,255,0)"); ctx.fillStyle = bg; ctx.fillRect(bx - br, by - br, br * 2, br * 2); }
+    ctx.font = `150px "Noto Color Emoji"`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("🥐", x + m._w / 2, y + 230);
+    ctx.textBaseline = "alphabetic"; ctx.fillStyle = "#fff"; ctx.font = F(44, 800, "Outfit"); ctx.fillText("Bäckerei", x + m._w / 2, y + 420); ctx.fillText("Bernd", x + m._w / 2, y + 470);
+    ctx.restore();
+    // play button + duration
+    ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.beginPath(); ctx.arc(x + m._w / 2, y + m._h / 2 - 20, 56, 0, 7); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); const cx = x + m._w / 2 + 6, cy = y + m._h / 2 - 20; ctx.moveTo(cx - 18, cy - 26); ctx.lineTo(cx - 18, cy + 26); ctx.lineTo(cx + 26, cy); ctx.closePath(); ctx.fill();
+    rr(x + m._w - 120, y + m._h - 76, 92, 46, 23); ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.font = F(30, 700); ctx.textAlign = "center"; ctx.fillText("0:30", x + m._w - 74, y + m._h - 43);
+  } else if (m === TYPING) {
+    rr(x, y, m._w, m._h, 48); ctx.fillStyle = "#24242e"; ctx.fill();
+    for (let k = 0; k < 3; k++) { const b = Math.sin(t * 9 - k * 0.9); ctx.fillStyle = `rgba(255,255,255,${0.45 + 0.35 * Math.max(0, b)})`;
+      ctx.beginPath(); ctx.arc(x + 50 + k * 35, y + 48 - Math.max(0, b) * 8, 11, 0, 7); ctx.fill(); }
+  } else {
+    rr(x, y, m._w, m._h, 44);
+    if (m.fx === "price") { ctx.shadowColor = "rgba(255,190,60,.7)"; ctx.shadowBlur = 50; ctx.fillStyle = gold(x, x + m._w); }
+    else if (m.fx === "shock") { ctx.shadowColor = "rgba(255,60,90,.55)"; ctx.shadowBlur = 40; ctx.fillStyle = "#3a1520"; }
+    else ctx.fillStyle = right ? brand(x, x + m._w) : "#24242e";
+    ctx.fill(); ctx.shadowBlur = 0;
+    if (m.fx === "shock") { ctx.strokeStyle = "#ff4d6d"; ctx.lineWidth = 4; ctx.stroke(); }
+    ctx.fillStyle = m.fx === "price" ? "#2a1700" : "#fff"; ctx.font = F(m._size, m._weight); ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    m._lines.forEach((l, i) => ctx.fillText(l, x + PADX, y + PADY + (i + 1) * m._lh - (m._lh - m._size) / 2 - 6));
+  }
+  ctx.restore();
+}
+
+const TOP = 250, BOTTOM = 1740;
+function drawChat(ci, t) {
+  // stack visible messages from the bottom; the newest one grows in and pushes the rest up
+  const items = [];
+  for (const m of MSGS) {
+    if (m.chat !== ci) continue;
+    if (m.typing !== undefined && t >= m.typing && t < m.t) items.push({ m: TYPING, side: "l", t0: m.typing });
+    if (t >= m.t) items.push({ m: measure(m), side: m.side, t0: m.t });
+  }
+  let y = BOTTOM;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, TOP, W, BOTTOM - TOP + 20); ctx.clip();
+  for (let i = items.length - 1; i >= 0; i--) {
+    const { m, side, t0 } = items[i];
+    const grow = eOut(prog(t, t0, t0 + 0.28));
+    const h = m._h * grow;
+    y -= h;
+    if (y + m._h < TOP - 40) break;
+    if (m.type === "divider") {
+      ctx.save(); ctx.globalAlpha = grow; ctx.font = F(36, 700); const tw = ctx.measureText(m.text).width + 60;
+      rr(W / 2 - tw / 2, y + 18, tw, 58, 29); ctx.fillStyle = "rgba(255,255,255,.1)"; ctx.fill();
+      ctx.fillStyle = "#d8d8e0"; ctx.textAlign = "center"; ctx.fillText(m.text, W / 2, y + 60); ctx.restore();
+    } else {
+      const x = side === "r" ? W - 40 - m._w : 40;
+      const s = lerp(0.6, 1, eBack(prog(t, t0, t0 + 0.32)));
+      let sx = 0;
+      if (m.fx === "shock" || m.fx === "price") { const d = t - t0; if (d > 0 && d < 0.5) sx = Math.sin(d * 70) * 14 * (1 - d / 0.5); }
+      ctx.save();
+      const ox = side === "r" ? x + m._w : x;
+      ctx.translate(ox + sx, y + m._h); ctx.scale(s, s); ctx.translate(-ox, -(y + m._h));
+      drawBubble(m, x, y, clamp(grow * 1.4), t);
+      ctx.restore();
+    }
+    y -= GAP * grow;
+  }
+  // soft fade under the header so scrolled messages don't collide with the label
+  const fg = ctx.createLinearGradient(0, TOP, 0, TOP + 150); fg.addColorStop(0, "#0d0d16"); fg.addColorStop(1, "rgba(13,13,22,0)");
+  ctx.fillStyle = fg; ctx.fillRect(0, TOP - 10, W, 160);
+  ctx.restore();
+}
+
+function drawAvatar(kind, x, y, r) {
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.clip();
+  if (kind === "24hcut" && imgs.icon) ctx.drawImage(imgs.icon, x - r, y - r, r * 2, r * 2);
+  else { ctx.fillStyle = "#3a3a48"; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.fillStyle = "#c9c9d6"; ctx.font = F(r, 800, "Outfit"); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("W", x, y + 3); }
+  ctx.restore();
+}
+function drawFrame(ci, t) {
+  // status bar
+  ctx.fillStyle = "#fff"; ctx.font = F(36, 700); ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  ctx.fillText(ci === 1 && t >= 17.5 ? "07:58" : "09:41", 70, 72);
+  rr(930, 46, 70, 32, 8); ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.stroke(); rr(935, 51, 50, 22, 5); ctx.fillStyle = "#fff"; ctx.fill();
+  // header
+  ctx.fillStyle = "rgba(255,255,255,.06)"; ctx.fillRect(0, 100, W, 150);
+  ctx.font = F(70, 400); ctx.fillStyle = "#7c9cff"; ctx.fillText("‹", 36, 200);
+  drawAvatar(CHATS[ci].avatar, 160, 175, 52);
+  ctx.fillStyle = "#fff"; ctx.font = F(46, 800); ctx.fillText(CHATS[ci].name, 236, 168);
+  ctx.fillStyle = ci === 1 ? "#5be38a" : "#9a9aa8"; ctx.font = F(32, 500); ctx.fillText(CHATS[ci].sub, 236, 214);
+  // input bar
+  rr(40, 1785, 880, 96, 48); ctx.fillStyle = "#1c1c25"; ctx.fill();
+  ctx.fillStyle = "#6e6e7c"; ctx.font = F(38, 500); ctx.fillText("Nachricht …", 90, 1846);
+  ctx.beginPath(); ctx.arc(990, 1833, 48, 0, 7); ctx.fillStyle = brand(940, 1040); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(970, 1808); ctx.lineTo(1018, 1833); ctx.lineTo(970, 1858); ctx.lineTo(980, 1833); ctx.closePath(); ctx.fill();
+  drawChat(ci, t);
+}
+
+/* ---------- effects ---------- */
+function floatEmojis(t, t0, emoji, n, seed) {
+  for (let k = 0; k < n; k++) {
+    const d = t - t0 - k * 0.08; if (d < 0 || d > 1.6) continue;
+    const p = d / 1.6, x = k % 2 ? 80 + rnd(seed + k) * 70 : W - 80 - rnd(seed + k) * 70, y = 1700 - eOut(p) * (900 + rnd(seed + k * 3) * 500);
+    ctx.save(); ctx.globalAlpha = 1 - prog(p, .6, 1); ctx.translate(x + Math.sin(d * 6 + k) * 30, y);
+    const s = eBack(prog(d, 0, .25)) * (0.8 + rnd(seed + k * 7) * 0.6); ctx.scale(s, s);
+    ctx.font = `100px "Noto Color Emoji"`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(emoji, 0, 0); ctx.restore();
+  }
+}
+function croissantDrop(t, t0) {
+  const d = t - t0; if (d < 0 || d > 1.3) return;
+  const p = prog(d, 0, 0.75), y = lerp(-150, 1640, p * p);
+  ctx.save(); ctx.translate(W / 2 + 80, y); ctx.rotate(d * 7);
+  if (d > 0.75) { const b = d - 0.75; ctx.translate(0, -Math.sin(Math.min(b * 6, Math.PI)) * 60 * Math.exp(-b * 4)); }
+  ctx.font = `260px "Noto Color Emoji"`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("🥐", 0, 0); ctx.restore();
+}
+const IMPACTS = [[8.5, 18], [22.5, 16], [24.75, 26], [END + 0.15, 14]];
+function shake(t) { let dx = 0, dy = 0; for (const [ti, s] of IMPACTS) { const d = t - ti; if (d >= 0 && d < .35) { const k = s * Math.pow(1 - d / .35, 2); dx += Math.sin(d * 90) * k; dy += Math.cos(d * 73) * k; } } return [dx, dy]; }
+
+function hook(t) {
+  // TikTok-style caption at the start
+  const a = prog(t, 0.05, 0.35), out = prog(t, 1.9, 2.25);
+  if (a <= 0 || out >= 1) return;
+  ctx.save();
+  ctx.globalAlpha = 1 - out;
+  ctx.translate(W / 2, lerp(900, 420, eInOut(out))); const s = eBack(a) * lerp(1, .6, eInOut(out)); ctx.scale(s, s);
+  const lines = ["POV: Bäcker Bernd", "braucht ein Werbevideo 🥐"];
+  ctx.font = F(70, 800, "Outfit"); const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 80;
+  rr(-w / 2, -110, w, 220, 36); ctx.fillStyle = "#fff"; ctx.fill();
+  ctx.fillStyle = "#0b0b12"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  ctx.fillText(lines[0], 0, -18); ctx.fillText(lines[1], 0, 70);
+  ctx.restore();
+}
+function sideLabel(t) {
+  // small label that names the round: "Versuch 1" / "Versuch 2"
+  const lab = t < SWITCH ? ["Versuch 1: Agentur", "#9a9aa8"] : ["Versuch 2: 24hcut", "#ffc83d"];
+  const a = t < SWITCH ? prog(t, 2.0, 2.4) : prog(t, SWITCH + 0.3, SWITCH + 0.6);
+  if (a <= 0 || t > END) return;
+  ctx.save(); ctx.globalAlpha = a * (1 - prog(t, SWITCH - .3, SWITCH)) ** (t < SWITCH ? 1 : 0);
+  ctx.font = F(34, 800); const w = ctx.measureText(lab[0]).width + 50;
+  rr(W / 2 - w / 2, 272, w, 58, 29); ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fill(); ctx.strokeStyle = lab[1]; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = lab[1]; ctx.textAlign = "center"; ctx.fillText(lab[0], W / 2, 313); ctx.restore();
+}
+function endCard(t) {
+  const p = prog(t, END, END + 0.4); if (p <= 0) return;
+  ctx.save(); ctx.fillStyle = `rgba(6,6,11,${0.9 * eOut(p)})`; ctx.fillRect(0, 0, W, H);
+  const g = ctx.createRadialGradient(W / 2, 800, 0, W / 2, 800, 700); g.addColorStop(0, `rgba(124,92,255,${.35 * p})`); g.addColorStop(1, "rgba(124,92,255,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (imgs.logo) { const s = eBack(prog(t, END + .1, END + .5)), w = 560, h = w * imgs.logo.height / imgs.logo.width;
+    ctx.save(); ctx.translate(W / 2, 760); ctx.scale(s, s); ctx.drawImage(imgs.logo, -w / 2, -h / 2, w, h); ctx.restore(); }
+  const txt = (s, y, t0, size, col, w = 800) => { const a = eOut(prog(t, t0, t0 + .35)); if (a <= 0) return;
+    ctx.save(); ctx.globalAlpha = a; ctx.font = F(size, w, "Outfit"); ctx.textAlign = "center"; ctx.fillStyle = col === "gold" ? gold(W / 2 - 330, W / 2 + 330) : col;
+    ctx.fillText(s, W / 2, y + (1 - a) * 40); ctx.restore(); };
+  txt("Videos für deine Firma.", 1130, END + .5, 72, "#fff");
+  txt("In 24 h fertig · ab 4,99 €", 1230, END + .8, 60, "gold");
+  const b = prog(t, END + 1.2, END + 1.5);
+  if (b > 0) { const pulse = 1 + .035 * Math.sin((t - END) * 7);
+    ctx.save(); ctx.translate(W / 2, 1420); ctx.scale(eBack(b) * pulse, eBack(b) * pulse);
+    rr(-260, -70, 520, 140, 70); ctx.fillStyle = "#fe2c55"; ctx.shadowColor = "rgba(254,44,85,.6)"; ctx.shadowBlur = 40; ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = "#fff"; ctx.font = F(56, 800, "Outfit"); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("+ Folgen", 0, 4); ctx.restore(); }
+  txt("@24hcut", 1580, END + 1.4, 50, "#c9c9d6", 700);
+  ctx.restore();
+}
+
+/* ---------- main ---------- */
+const WARP = (window.TIMELINE && window.TIMELINE.warp) || [[0, 0], [DURATION, DURATION]];
+const REAL_DURATION = (window.TIMELINE && window.TIMELINE.total) || DURATION;
+window.REAL_DURATION = REAL_DURATION;
+function toDesign(r) { for (let i = 1; i < WARP.length; i++) { const [r0, d0] = WARP[i - 1], [r1, d1] = WARP[i]; if (r <= r1) return d0 + (d1 - d0) * clamp((r - r0) / (r1 - r0)); } return DURATION; }
+
+window.render = function (realT) {
+  const t = toDesign(realT), frame = Math.round(realT * 30);
+  ctx.save();
+  const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#0d0d16"); bg.addColorStop(1, "#08080d");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  const [dx, dy] = shake(t); ctx.translate(dx, dy);
+  // slide between the two chats
+  const sp = eInOut(prog(t, SWITCH - 0.35, SWITCH + 0.15));
+  if (sp < 1) { ctx.save(); ctx.translate(-sp * W, 0); drawFrame(0, t); ctx.restore(); }
+  if (sp > 0) { ctx.save(); ctx.translate((1 - sp) * W, 0); drawFrame(1, t); ctx.restore(); }
+  sideLabel(t);
+  floatEmojis(t, 8.6, "😱", 3, 11);
+  floatEmojis(t, 11.7, "😂", 7, 3);
+  floatEmojis(t, 22.6, "🤑", 4, 21);
+  croissantDrop(t, 24.0);
+  hook(t);
+  ctx.restore();
+  endCard(t);
+  // grain + fades
+  const ox = Math.floor(rnd(frame) * 512), oy = Math.floor(rnd(frame + 7) * 512);
+  ctx.save(); ctx.translate(-ox, -oy); ctx.fillStyle = ctx.createPattern(grain, "repeat"); ctx.fillRect(ox, oy, W, H); ctx.restore();
+  const a = Math.max(1 - prog(realT, 0, .1), prog(realT, REAL_DURATION - .35, REAL_DURATION));
+  if (a > 0) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, W, H); }
+};
+
+window.ready = (async () => {
+  await Promise.all([
+    load("icon", "../_24hcut-logo/24hcut-icon.png"), load("logo", "../_24hcut-logo/24hcut-logo-gestapelt.png"),
+    document.fonts.load('800 50px "Outfit"'), document.fonts.load('600 50px "Figtree"'), document.fonts.load('800 50px "Figtree"'),
+    document.fonts.load('50px "Noto Color Emoji"', "🥐🍞🏪🤝🙂😳📸☀️🎬💀😱😂🤑⚡"),
+  ]);
+  await document.fonts.ready; render(0); return true;
+})();
+if (!navigator.webdriver) { const s = performance.now(); (function loop() { render(((performance.now() - s) / 1000) % REAL_DURATION); requestAnimationFrame(loop); })(); }
+</script>
+</body>
+</html>
