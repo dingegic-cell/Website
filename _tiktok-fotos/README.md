@@ -1,4 +1,4 @@
-# TikTok-Foto-Beiträge (Karussells, 1080×1920)
+# TikTok-Foto-Beiträge (Karussells, 2160×3840 – doppelte Auflösung für scharfe Schrift)
 
 Neu erzeugen: `node render.js` (Texte stehen in `slides.html`).
 
