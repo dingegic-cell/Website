@@ -6,7 +6,7 @@ const { chromium } = require("playwright"); const path = require("path");
   await p.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(i => i.complete || new Promise(r => i.onload = r))); });
   for (const id of await p.$$eval(".slide", s => s.map(e => e.id))) {
     const [set, n] = id.split("-");
-    await p.locator("#" + id).screenshot({ path: path.join(__dirname, set === "fehler" ? "1-fehler" : "2-einstiege", `${set}-${n.padStart(2, "0")}.png`) });
+    await p.locator("#" + id).screenshot({ path: path.join(__dirname, { fehler: "1-fehler", hooks: "2-einstiege", vereine: "3-vereine", handy: "4-handy" }[set], `${set}-${n.padStart(2, "0")}.png`) });
   }
   await b.close();
 })();

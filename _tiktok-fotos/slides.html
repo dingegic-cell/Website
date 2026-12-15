@@ -28,6 +28,7 @@ h2{font:800 96px/1.05 Outfit;letter-spacing:-3px;margin:30px 0 0}
 .num{font:900 300px/0.9 Outfit;letter-spacing:-12px;margin-top:60px}
 .tag{display:inline-block;align-self:flex-start;font:800 40px Figtree;padding:14px 32px;border-radius:40px;margin-top:40px}
 .tag.bad{background:rgba(255,77,109,.16);color:#ff6b86;border:3px solid rgba(255,77,109,.5)}
+.tag.tip{background:rgba(34,211,238,.12);color:#67e8f9;border:3px solid rgba(34,211,238,.45)}
 .tag.hook{background:rgba(255,200,61,.14);color:#ffd36b;border:3px solid rgba(255,200,61,.5)}
 .body{font:500 50px/1.4 Figtree;color:#d6d6e0;margin-top:44px}
 .better{margin-top:60px;background:rgba(91,227,138,.1);border:3px solid rgba(91,227,138,.45);border-radius:40px;padding:44px 50px;font:600 48px/1.4 Figtree}
@@ -78,6 +79,35 @@ const sets = {
           <div class="quote">${q}</div><div class="why"><b>Warum es wirkt:</b><br>${w}</div><div class="ex"><b>💡 Beispiel ${br}:</b>${ex}</div></div>`),
     n => `<div class="slide gold end">${topBar(n, n)}<h2>Welchen probierst du <span class="goldt">zuerst?</span> 👇</h2>
           <div class="cta"><div class="pill">📌 Speichern für später</div><div class="pill">📤 Schick's jemandem mit Firma</div></div>${foot}</div>`,
+  ],
+  vereine: [
+    n => `<div class="slide">${topBar(1, n)}<h1>5 Video-Ideen für <span class="grad">Vereine</span>, die richtig gut ankommen</h1>
+          <div class="sub">Ohne Profi-Ausrüstung.<br>Nr. 5 bringt neue Mitglieder 🙌</div><div class="swipe"><span>Wischen →</span></div></div>`,
+    ...[
+      ["Mitglied der Woche", "Fans und Eltern wollen die Menschen hinter dem Verein kennenlernen. Und jede Woche gibt es ein neues Video.", "⚽ Fußball", "3 schnelle Fragen: Lieblingsposition? Ritual vor dem Spiel? Peinlichster Moment?"],
+      ["Highlight der Woche", "Kurz, emotional, voller Stolz – genau das wird von Mitgliedern und Familien geteilt.", "🎺 Musikverein", "Der Gänsehaut-Moment vom Konzert in 10 Sekunden."],
+      ["Hinter den Kulissen", "Zeigt, wie viel Ehrenamt im Verein steckt. Das schafft Sympathie und Respekt.", "🌭 Heimspiel", "„Wer grillt eigentlich die Würstchen bei jedem Heimspiel?“"],
+      ["Challenge: Jung gegen Alt", "Lustig, ein bisschen Wettkampf – und beide Gruppen teilen das Video.", "🥅 Fußball", "Elfmeterschießen: Jugend gegen Alte Herren. Wer gewinnt?"],
+      ["„POV: Dein erstes Training bei uns“", "Nimmt Neuen die Angst vor dem ersten Mal – und bringt neue Mitglieder.", "🤸 Turnverein", "Begrüßung, Umkleide, erste Übung, gemeinsames Abschlussfoto."],
+    ].map(([t, w, br, ex], k) => n => `<div class="slide">${topBar(k + 2, n)}<div class="num grad">${k + 1}</div><div class="tag hook">💡 Idee ${k + 1}</div>
+          <h2>${t}</h2><div class="why"><b>Warum es wirkt:</b><br>${w}</div><div class="ex"><b>Beispiel ${br}:</b>${ex}</div></div>`),
+    n => `<div class="slide gold end">${topBar(n, n)}<h2>Welche Idee setzt dein Verein <span class="goldt">zuerst</span> um? 👇</h2>
+          <div class="cta"><div class="pill">📤 Schick's deinem Vereinsvorstand</div><div class="pill">📌 Speichern für später</div></div>${foot}</div>`,
+  ],
+  handy: [
+    n => `<div class="slide">${topBar(1, n)}<h1>6 Handy-Tricks für Videos wie vom <span class="grad">Profi</span></h1>
+          <div class="sub">Kein teures Equipment nötig.<br>Trick 1 kostet null Euro 😄</div><div class="swipe"><span>Wischen →</span></div></div>`,
+    ...[
+      ["Linse putzen", "Klingt banal – aber eine fettige Linse macht jedes Video milchig und unscharf.", "Vor jeder Aufnahme kurz mit einem Brillen- oder Mikrofasertuch abwischen."],
+      ["Hochkant filmen", "TikTok, Reels und Shorts sind hochkant. Quer gefilmt bleibt nur ein kleiner Streifen übrig.", "Handy senkrecht halten – Format 9:16."],
+      ["Licht von vorne", "Mit dem Fenster im Rücken wird dein Gesicht dunkel. Deckenlicht macht harte Schatten.", "Gesicht zum Fenster drehen. Tageslicht ist das beste Licht – und kostenlos."],
+      ["Ruhig halten", "Wackelige Videos wirken unprofessionell und werden schneller weggewischt.", "Mit beiden Händen halten, Ellbogen an den Körper – oder das Handy irgendwo anlehnen."],
+      ["Ton ist wichtiger als Bild", "Ein unscharfes Bild verzeiht man. Rauschen und Hall nicht – dann wird weitergewischt.", "Nah ans Handy, ruhiger Raum. Noch besser: ein günstiges Ansteckmikrofon."],
+      ["Nicht zoomen – näher rangehen", "Der Zoom macht das Bild schnell pixelig und verwackelt.", "Selbst ein paar Schritte näher gehen und die Hauptkamera statt der Selfie-Kamera nutzen."],
+    ].map(([t, b, g], k) => n => `<div class="slide">${topBar(k + 2, n)}<div class="num grad">${k + 1}</div><div class="tag tip">📱 Trick ${k + 1}</div>
+          <h2>${t}</h2><div class="body">${b}</div><div class="better"><b>✅ So geht's:</b>${g}</div></div>`),
+    n => `<div class="slide gold end">${topBar(n, n)}<h2>Probier's beim nächsten Video aus <span class="goldt">📌</span></h2>
+          <div class="cta"><div class="pill">💬 Welchen Trick kanntest du noch nicht?</div><div class="pill">➕ Folgen für mehr Tipps</div></div>${foot}</div>`,
   ],
 };
 for (const [key, arr] of Object.entries(sets)) arr.forEach((f, i) => {

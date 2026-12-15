@@ -21,3 +21,23 @@ Welchen probierst du zuerst? 👇
 
 #contenttipps #kleinunternehmen #verein #marketingtipps #tiktokfürfirmen #socialmediatipps
 ```
+
+## 3. „5 Video-Ideen für Vereine“ – Ordner `3-vereine/` (7 Bilder)
+Beschreibung:
+```
+Kein Budget, keine Profi-Kamera – trotzdem Videos, die jeder im Verein teilt ⚽🎺 Nr. 5 bringt euch neue Mitglieder 🙌
+
+Schick's deinem Vereinsvorstand 📤
+
+#verein #ehrenamt #sportverein #vereinsleben #fußballverein #musikverein #socialmediatipps
+```
+
+## 4. „6 Handy-Tricks für Videos wie vom Profi“ – Ordner `4-handy/` (8 Bilder)
+Beschreibung:
+```
+Du brauchst keine teure Kamera – nur diese 6 Tricks 📱 Trick 1 kostet null Euro 😄
+
+Welchen kanntest du noch nicht? 👇
+
+#handyvideo #filmentipps #contentcreator #kleinunternehmen #videotipps #tiktoktipps
+```
