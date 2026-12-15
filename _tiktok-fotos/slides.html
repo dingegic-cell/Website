@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Outfit;src:url(../assets/fonts/outfit-latin-wght-normal.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:Outfit;src:url(../assets/fonts/outfit-latin-ext-wght-normal.woff2) format("woff2");font-weight:100 900;unicode-range:U+0100-024F}
+@font-face{font-family:Figtree;src:url(../assets/fonts/figtree-latin-wght-normal.woff2) format("woff2");font-weight:300 900}
+@font-face{font-family:Figtree;src:url(../assets/fonts/figtree-latin-ext-wght-normal.woff2) format("woff2");font-weight:300 900;unicode-range:U+0100-024F}
+*{box-sizing:border-box}
+body{margin:0;background:#000}
+.slide{position:relative;width:1080px;height:1920px;overflow:hidden;background:#09090f;color:#fff;font-family:Figtree,"Noto Color Emoji";
+  padding:230px 90px 0;display:flex;flex-direction:column}
+.slide::before{content:"";position:absolute;inset:0;background:
+  radial-gradient(700px 700px at 0% 10%,rgba(124,92,255,.38),transparent 70%),
+  radial-gradient(800px 800px at 100% 85%,rgba(34,211,238,.22),transparent 70%);z-index:0}
+.slide.gold::before{background:radial-gradient(700px 700px at 0% 10%,rgba(255,176,46,.30),transparent 70%),radial-gradient(800px 800px at 100% 85%,rgba(124,92,255,.28),transparent 70%)}
+.slide>*{position:relative;z-index:1}
+.top{position:absolute;top:90px;left:90px;right:90px;display:flex;align-items:center;justify-content:space-between;z-index:1}
+.brand{display:flex;align-items:center;gap:18px;font:700 36px Outfit;color:#d9d9e3}
+.brand img{width:64px;height:64px;border-radius:16px}
+.count{font:700 34px Figtree;color:#9a9aab;background:rgba(255,255,255,.08);padding:10px 26px;border-radius:40px}
+.grad{background:linear-gradient(90deg,#7c5cff,#22d3ee 55%,#ff4fa3);-webkit-background-clip:text;color:transparent}
+.goldt{background:linear-gradient(90deg,#ffb02e,#ffe9a8 50%,#ffc83d);-webkit-background-clip:text;color:transparent}
+h1{font:800 128px/1.02 Outfit;letter-spacing:-4px;margin:120px 0 0}
+h2{font:800 96px/1.05 Outfit;letter-spacing:-3px;margin:30px 0 0}
+.sub{font:600 52px/1.3 Figtree;color:#c9c9d6;margin-top:50px}
+.swipe{margin-top:auto;margin-bottom:330px;font:800 54px Outfit;display:flex;align-items:center;gap:20px}
+.swipe span{display:inline-block;background:#fff;color:#09090f;border-radius:60px;padding:22px 44px}
+.num{font:900 300px/0.9 Outfit;letter-spacing:-12px;margin-top:60px}
+.tag{display:inline-block;align-self:flex-start;font:800 40px Figtree;padding:14px 32px;border-radius:40px;margin-top:40px}
+.tag.bad{background:rgba(255,77,109,.16);color:#ff6b86;border:3px solid rgba(255,77,109,.5)}
+.tag.hook{background:rgba(255,200,61,.14);color:#ffd36b;border:3px solid rgba(255,200,61,.5)}
+.body{font:500 50px/1.4 Figtree;color:#d6d6e0;margin-top:44px}
+.better{margin-top:60px;background:rgba(91,227,138,.1);border:3px solid rgba(91,227,138,.45);border-radius:40px;padding:44px 50px;font:600 48px/1.4 Figtree}
+.better b{display:block;color:#5be38a;font:800 42px Figtree;margin-bottom:12px}
+.quote{font:800 104px/1.08 Outfit;letter-spacing:-3px;margin-top:50px}
+.why{margin-top:70px;font:500 48px/1.4 Figtree;color:#c9c9d6;border-left:8px solid #7c5cff;padding-left:36px}
+.why b{color:#fff}
+.ex{margin-top:60px;background:rgba(255,200,61,.08);border:3px solid rgba(255,200,61,.35);border-radius:40px;padding:44px 50px;font:600 48px/1.4 Figtree}
+.ex b{display:block;color:#ffd36b;font:800 42px Figtree;margin-bottom:12px}
+.end h2{margin-top:140px}
+.cta{margin-top:70px;display:flex;flex-direction:column;gap:30px}
+.pill{font:700 52px Figtree;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.15);border-radius:40px;padding:36px 44px}
+.foot{margin-top:auto;margin-bottom:330px;display:flex;align-items:center;gap:26px;font:600 42px Figtree;color:#c9c9d6}
+.foot img{width:120px;height:120px;border-radius:30px}
+.foot b{display:block;color:#fff;font:800 50px Outfit}
+</style></head><body>
+<script>
+const ICON = "../_24hcut-logo/24hcut-icon.png";
+const topBar = (i, n) => `<div class="top"><div class="brand"><img src="${ICON}">@24hcut</div><div class="count">${i} / ${n}</div></div>`;
+const foot = `<div class="foot"><img src="${ICON}"><div><b>@24hcut</b>Videos für Firmen &amp; Vereine</div></div>`;
+const sets = {
+  fehler: [
+    n => `<div class="slide">${topBar(1, n)}<h1>5 Fehler, warum dein <span class="grad">Firmen&shy;video</span> keiner schaut</h1>
+          <div class="sub">Nr. 3 macht fast jede Firma 😬</div><div class="swipe"><span>Wischen →</span></div></div>`,
+    ...[
+      ["Du startest mit deinem Logo", "In den ersten 2 Sekunden entscheidet sich, ob jemand bleibt oder weiterwischt. Ein Logo hält niemanden auf.", "Starte mit dem Spannendsten: dem Ergebnis, einer Frage oder einer Überraschung."],
+      ["Das Video ist zu lang", "Je länger das Video, desto weniger schauen bis zum Ende. Und genau das misst TikTok.", "Eine Botschaft pro Video. 15–25 Sekunden reichen fast immer."],
+      ["Es sieht aus wie Werbung", "Niemand öffnet TikTok, um Werbung zu sehen. Hochglanz-Spots werden weggewischt.", "Erzähl eine Geschichte, zeig echte Menschen, sei ruhig lustig."],
+      ["Kein Text im Bild", "Viele schauen ohne Ton – in der Bahn, im Büro, abends im Bett.", "Große Untertitel im oberen oder mittleren Bereich. Nicht ganz unten, da liegen die Buttons."],
+      ["Einmal posten und aufgeben", "Die meisten Konten brauchen viele Videos, bis eins richtig durchgeht.", "Regelmäßig dranbleiben, zum Beispiel 3–5 Videos pro Woche."],
+    ].map(([t, b, g], k) => n => `<div class="slide">${topBar(k + 2, n)}<div class="num grad">${k + 1}</div><div class="tag bad">❌ Fehler</div>
+          <h2>${t}</h2><div class="body">${b}</div><div class="better"><b>✅ Besser:</b>${g}</div></div>`),
+    n => `<div class="slide gold end">${topBar(n, n)}<h2>Speicher dir das <span class="goldt">📌</span><br>für dein nächstes Video</h2>
+          <div class="cta"><div class="pill">💬 Welcher Fehler passiert dir am häufigsten?</div><div class="pill">➕ Folgen für mehr Tipps</div></div>${foot}</div>`,
+  ],
+  hooks: [
+    n => `<div class="slide gold">${topBar(1, n)}<h1>7 Einstiege, die Leute <span class="goldt">zum Bleiben</span> bringen</h1>
+          <div class="sub">Für dein nächstes Firmenvideo.<br>Einfach kopieren 📋</div><div class="swipe"><span>Wischen →</span></div></div>`,
+    ...[
+      ["„Das hätte ich gern früher gewusst …“", "Neugier: Jeder will wissen, <b>was</b> du früher wissen wolltest.", "💇 Friseur", "„Das hätte ich gern früher gewusst: Diese 3 Dinge machen deine Haare kaputt.“"],
+      ["„3 Dinge, die du über [deine Branche] nicht weißt“", "Eine Wissenslücke plus eine klare Zahl. Man bleibt bis Nummer 3.", "🔧 Autowerkstatt", "„3 Dinge, die du über deinen Ölwechsel nicht weißt.“"],
+      ["„So sieht unser Tag um 4 Uhr morgens aus“", "Blick hinter die Kulissen. Echt, nahbar und spannend.", "🥐 Bäckerei", "Teig kneten, Ofen an, erste Brötchen – im Zeitraffer bis zur Ladenöffnung."],
+      ["„Die Frage, die uns Kunden am häufigsten stellen …“", "Du beantwortest, was deine Kunden <b>wirklich</b> wissen wollen.", "💪 Fitnessstudio", "„… wie oft soll ich als Anfänger trainieren?“"],
+      ["„Was [Produkt] wirklich kostet – ehrlich gerechnet“", "Geld interessiert jeden. Ehrlichkeit schafft Vertrauen.", "☕ Café", "„Was ein Cappuccino wirklich kostet: Milch, Bohnen, Miete, Personal …“"],
+      ["„POV: Du bist zum ersten Mal bei uns“", "Der Zuschauer fühlt sich mittendrin, als wäre er selbst da.", "⚽ Sportverein", "„POV: Dein erstes Training bei uns“ – Begrüßung, Kabine, Platz, Team."],
+      ["„Vorher ❌ / Nachher ✅“", "Eine Verwandlung will man bis zum Ende sehen.", "🎨 Malerbetrieb", "Altes Wohnzimmer → frisch gestrichen. Das Ergebnis erst am Schluss zeigen."],
+    ].map(([q, w, br, ex], k) => n => `<div class="slide">${topBar(k + 2, n)}<div class="tag hook">🎬 Einstieg ${k + 1}</div>
+          <div class="quote">${q}</div><div class="why"><b>Warum es wirkt:</b><br>${w}</div><div class="ex"><b>💡 Beispiel ${br}:</b>${ex}</div></div>`),
+    n => `<div class="slide gold end">${topBar(n, n)}<h2>Welchen probierst du <span class="goldt">zuerst?</span> 👇</h2>
+          <div class="cta"><div class="pill">📌 Speichern für später</div><div class="pill">📤 Schick's jemandem mit Firma</div></div>${foot}</div>`,
+  ],
+};
+for (const [key, arr] of Object.entries(sets)) arr.forEach((f, i) => {
+  document.body.insertAdjacentHTML("beforeend", f(arr.length).replace('class="slide', `id="${key}-${i + 1}" class="slide`));
+});
+</script></body></html>
