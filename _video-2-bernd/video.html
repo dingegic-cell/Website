@@ -215,7 +215,7 @@ function croissantDrop(t, t0) {
   if (d > 0.75) { const b = d - 0.75; ctx.translate(0, -Math.sin(Math.min(b * 6, Math.PI)) * 60 * Math.exp(-b * 4)); }
   ctx.font = `260px "Noto Color Emoji"`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("🥐", 0, 0); ctx.restore();
 }
-const IMPACTS = [[8.5, 18], [22.5, 16], [24.75, 26], [END + 0.15, 14]];
+const IMPACTS = [[8.5, 18], [22.5, 16], [25.05, 26], [END + 0.15, 14]];
 function shake(t) { let dx = 0, dy = 0; for (const [ti, s] of IMPACTS) { const d = t - ti; if (d >= 0 && d < .35) { const k = s * Math.pow(1 - d / .35, 2); dx += Math.sin(d * 90) * k; dy += Math.cos(d * 73) * k; } } return [dx, dy]; }
 
 function hook(t) {
@@ -282,7 +282,7 @@ window.render = function (realT) {
   floatEmojis(t, 8.6, "😱", 3, 11);
   floatEmojis(t, 11.7, "😂", 7, 3);
   floatEmojis(t, 22.6, "🤑", 4, 21);
-  croissantDrop(t, 24.0);
+  croissantDrop(t, 24.3);
   hook(t);
   ctx.restore();
   endCard(t);

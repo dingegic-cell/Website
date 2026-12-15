@@ -44,7 +44,7 @@ MSGS = [  # (time, side, typing, fx, kind) mirrors video.html
 add(0.05, pop(), .6); add(0.05, whoosh(.3, bright=.8), .3)                 # hook caption
 add(1.9, whoosh(.35, bright=.6), .3)
 for t, side, ty, fx, kind in MSGS:
-    if ty is not None: add(ty + .1, typing(t - ty - .15), .5, -.3)
+    if ty is not None: add(ty + .1, typing(max(.1, to_real(t) - to_real(ty) - .2)), .5, -.3)
     if kind == "divider": add(t, ding(), .25); add(t - .2, whoosh(.5, bright=.4), .25); continue
     if kind == "photos":
         for k in range(3): add(t + k * .12, shutter(), .45, .3)
@@ -53,7 +53,7 @@ for t, side, ty, fx, kind in MSGS:
     if fx == "shock": add(t + .02, impact(1.0), .9)
     if fx == "price": add(t + .02, register(), .8); add(t, impact(.5), .5)
 add(12.55, whoosh(.55, bright=1.0), .6, .6)                                 # swipe to the second chat
-add(24.0, whistle_fall(), .7); add(24.75, impact(1.1), 1.0)                 # croissant falls
+add(24.3, whistle_fall(), .7); add(25.05, impact(1.1), 1.0)                 # croissant falls
 add(END := 25.6, whoosh(.5, bright=.6), .4); add(END + .15, impact(.6), .6)
 add(END + 1.2, pop(), .6); add(END + 1.4, click(), .4)
 
