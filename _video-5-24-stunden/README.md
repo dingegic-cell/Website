@@ -7,7 +7,7 @@ Ende: „Teil 2: Was in dem Video war …“
 - Soundeffekte nur aus Rauschen (`sfx.py`): Ticken, Wind, Feuerknistern, Stempel, Herzschlag-Wummern, Menschenmenge.
 - Keine Werbung, nur „@24hcut“ am Ende.
 
-Dateien: `video.html`, `sfx.py` → `sfx.wav`, `render.js`, `24-Stunden-ohne-Stimme.mp4` (26,5 s)
+Dateien: `video.html`, `sfx.py` → `sfx.wav`, `align.py` (Stimme → `voice_aligned.wav`, `timeline.js/json`), `render.js`, `24-Stunden-ohne-Stimme.mp4`, **`24-Stunden.mp4` (mit Stimme Helmut, 35 s)**
 
 ## Sprechertext (optional, ElevenLabs, ruhig und ernst, ohne Pausen-Tags)
 Noch 24 Stunden. Dann muss Luca seine Pizzeria für immer schließen.

@@ -53,6 +53,8 @@ L = np.zeros(int(SR * DUR) + SR); R = np.zeros_like(L)
 def add(t, sig, gain=1.0, pan=0.0):
     i = int(to_real(t) * SR); sig = sig[: max(0, len(L) - i)] * gain
     L[i:i + len(sig)] += sig * np.sqrt((1 - pan) / 2) * 1.414; R[i:i + len(sig)] += sig * np.sqrt((1 + pan) / 2) * 1.414
+def add_real(r, sig, gain=1.0):
+    i = int(r * SR); sig = sig[: max(0, len(L) - i)] * gain; L[i:i + len(sig)] += sig; R[i:i + len(sig)] += sig
 def span(a, b): return to_real(b) - to_real(a)
 
 CUTS = [3.0, 5.8, 8.4, 11.0, 14.6, 18.2, 21.6, 24.0]
@@ -70,8 +72,8 @@ for c in CUTS: add(c - .05, whoosh(.3), .3)
 add(18.2, hit(), .9); add(24.0, hit(), .8)
 # clock ticks (timer seconds), faster in the time-lapse, heartbeat in the last ten seconds
 for a, b, step in [(0, 3.0, 1.0), (3.0, 5.8, 1.0), (5.8, 8.4, 1.0), (8.4, 11.0, 1.0), (11.0, 14.6, 1.0)]:
-    t = a + .2
-    while t < b - .1: add(t, tick(), .45); t += step
+    r, rb = to_real(a) + .2, to_real(b) - .1
+    while r < rb: add_real(r, tick(), .45); r += step
 t, step = 14.6, .5
 while t < 16.0: add(t, tick(), .5); t += step; step = max(.08, step * .8)
 for i in range(10): add(16.0 + i * .16, tick(), .75); add(16.0 + i * .16, thump(), .35 + .05 * i)

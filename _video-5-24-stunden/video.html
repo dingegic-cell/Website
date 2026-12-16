@@ -52,10 +52,17 @@ const CAPS = [ // [from, to, lines]
 // seconds left on the countdown at a design time
 const TIMER = [[0, 86399], [3.0, 86397], [3.25, 70930], [5.8, 70927], [6.05, 50700], [8.4, 50697], [8.65, 29564], [11.0, 29561],
   [11.25, 9100], [14.6, 9096], [16.0, 10]];
-function timerValue(t) {
+const TBASE = [[0, 86399], [3.0, 70930], [5.8, 50700], [8.4, 29564], [11.0, 9100]];
+function timerValue(t) { // ticks in real seconds inside a scene, rolls fast on cuts and in the time-lapse
   if (t >= 16.0) return Math.max(0, 10 - Math.floor((t - 16.0) / .16));
-  for (let i = 1; i < TIMER.length; i++) { const [a, va] = TIMER[i - 1], [b, vb] = TIMER[i]; if (t <= b) return Math.round(lerp(va, vb, (t - a) / (b - a))); }
-  return 0;
+  if (t >= 14.6) { const v0 = sceneTimer(14.6 - 1e-3); return Math.round(lerp(v0, 10, eInOut(prog(t, 14.6, 16.0)))); }
+  return sceneTimer(t);
+}
+function sceneTimer(t) {
+  let k = 0; for (let i = 0; i < TBASE.length; i++) if (t >= TBASE[i][0]) k = i;
+  const [s0, base] = TBASE[k], el = Math.floor(RT - toReal(s0));
+  if (k > 0 && t < s0 + .25) { const prev = TBASE[k - 1][1] - Math.floor(toReal(s0) - toReal(TBASE[k - 1][0])); return Math.round(lerp(prev, base, (t - s0) / .25)); }
+  return base - Math.max(0, el);
 }
 const fmt = s => [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(v => String(v).padStart(2, "0")).join(":");
 const sceneAt = t => { let k = 0; for (let i = 0; i < SC.length; i++) if (t >= SC[i][1]) k = i; return k; };
@@ -340,6 +347,7 @@ function endCard(t) {
 const WARP = (window.TIMELINE && window.TIMELINE.warp) || [[0, 0], [DURATION, DURATION]];
 const REAL_DURATION = (window.TIMELINE && window.TIMELINE.total) || DURATION;
 window.REAL_DURATION = REAL_DURATION;
+function toReal(d) { for (let i = 1; i < WARP.length; i++) { const [r0, d0] = WARP[i - 1], [r1, d1] = WARP[i]; if (d <= d1) return r0 + (r1 - r0) * clamp((d - d0) / (d1 - d0)); } return REAL_DURATION; }
 function toDesign(r) { for (let i = 1; i < WARP.length; i++) { const [r0, d0] = WARP[i - 1], [r1, d1] = WARP[i]; if (r <= r1) return d0 + (d1 - d0) * clamp((r - r0) / (r1 - r0)); } return DURATION; }
 let grain;
 function drawScene(name, t) {
