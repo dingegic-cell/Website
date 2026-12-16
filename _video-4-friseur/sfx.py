@@ -99,7 +99,7 @@ for t0, kind, lines in TAKES:
     add(t0 + .4, whoosh(.3), .3)
     for s in lines: add(s, flick(), .35)
 # take 1: finger on the mic
-add(2.2, rustle(2.0), .35)
+add(2.2, rustle(to_real(4.2) - to_real(2.2)), .35)
 # take 4: spray bottle straight into the lens, Frank slams the desk
 add(7.75, spray(), .7); add(7.93, spray(), .55)
 add(8.05, thud(1.0), .7)

@@ -8,7 +8,8 @@ Gleiches Prinzip wie Video 3, aber in einem Friseursalon. Jeder Take geht schief
 Takes: 1 Daumen auf der Linse · 2 quer gefilmt · 4 Pflegespray in die Linse · 9 Name vergessen · 15 Kundin läuft ins Bild ·
 23 Akku leer · 31 Speicher voll (3.127 Vorher-Nachher-Fotos) · 47 perfekt, aber die Aufnahme lief nicht.
 
-Dateien: `video.html`, `sfx.py` → `sfx.wav`, `render.js`, `Friseur-Frank-ohne-Stimme.mp4` (26,5 s)
+Dateien: `video.html`, `sfx.py` → `sfx.wav`, `align.py` (Stimmen → `voice_aligned.wav`, `timeline.js/json`), `render.js`, `Friseur-Frank-ohne-Stimme.mp4`, **`Friseur-Frank.mp4` (mit Stimme, 42 s)**
+Stimmen: Frank = Jonas (`voice_frank.mp3`), Kundin = Lina (`voice_kundin.mp3`)
 
 ## Sprechertext (ElevenLabs, ohne Pausen-Tags)
 **Frank:**
