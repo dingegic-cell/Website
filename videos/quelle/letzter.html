@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+</head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W = 1080, H = 1920;
+let ctx = document.getElementById('c').getContext('2d');
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const easeOut = x => 1 - Math.pow(1 - clamp(x), 3);
+const lerp = (a, b, t) => a + (b - a) * t;
+const fadeIn = (t, s, d) => ease((t - s) / d);
+const fadeInOut = (t, s, d, e, d2) => fadeIn(t, s, d) * (1 - fadeIn(t, e, d2));
+function gold(x0, y0, x1, y1) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, '#7a5a22'); g.addColorStop(.3, '#f3d98f'); g.addColorStop(.5, '#c99a45'); g.addColorStop(.75, '#5e4216'); g.addColorStop(1, '#b8893a');
+  return g;
+}
+function text(str, x, y, font, color, alpha, glow) {
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 30; }
+  ctx.fillStyle = color; ctx.fillText(str, x, y); ctx.restore();
+}
+function star8(x, y, r, rot) { ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + rot; const rr = i % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); }
+function wrap(str, font, maxW) { ctx.font = font; const out = []; let line = '';
+  for (const w of str.split(' ')) { const tl = line ? line + ' ' + w : w; if (ctx.measureText(tl).width > maxW && line) { out.push(line); line = w; } else line = tl; }
+  if (line) out.push(line); return out; }
+function fitText(str, x, y, size, maxW, family, weight, color, alpha, glow) {
+  ctx.font = `${weight} ${size}px ${family}`; const w = ctx.measureText(str).width; if (w > maxW) size = Math.floor(size * maxW / w);
+  text(str, x, y, `${weight} ${size}px ${family}`, color, alpha, glow); }
+const mixc = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+function key(t, kf) {   // piecewise eased keyframes [[t,v],...]
+  if (t <= kf[0][0]) return kf[0][1];
+  for (let i = 1; i < kf.length; i++) if (t < kf[i][0]) { const [t0, v0] = kf[i - 1], [t1, v1] = kf[i]; return lerp(v0, v1, ease((t - t0) / (t1 - t0))); }
+  return kf[kf.length - 1][1];
+}
+
+// ---------- story cards (timing from reading length) ----------
+const RAW = [
+  { lines: [['n', 'Ein Mann kommt als Letzter aus dem Feuer heraus.'], ['n', 'Mal geht er, mal stolpert er, mal versengt ihn das Feuer.']], src: 'Ṣaḥīḥ Muslim 187', extra: 1 },
+  { lines: [['n', 'Als er es hinter sich hat, dreht er sich um und sagt:'], ['he', 'Gesegnet sei Der, Der mich vor dir gerettet hat!']] },
+  { lines: [['n', 'Da wird ihm ein Baum erhoben.'], ['he', 'Mein Herr, bring mich nah an diesen Baum – damit ich in seinem Schatten ruhe und von seinem Wasser trinke.']] },
+  { lines: [['allah', 'O Sohn Adams, wenn Ich es dir gebe – wirst du Mich dann nicht um etwas anderes bitten?'], ['he', 'Nein, mein Herr.']], extra: 4 },
+  { lines: [['n', 'Dann wird ihm ein zweiter Baum erhoben – noch schöner als der erste.'], ['he', 'Mein Herr, bring mich nur noch zu diesem Baum …']], extra: 4 },
+  { lines: [['n', 'Dann ein dritter Baum – direkt am Tor der Jannah.'], ['n', 'Er hört die Stimmen ihrer Bewohner …'], ['he', 'Mein Herr, lass mich hinein!']], extra: 2 },
+  { lines: [['allah', 'Was stellt dich zufrieden? Würde es dich freuen, wenn Ich dir die Welt gebe – und noch einmal so viel dazu?'], ['he', 'Machst Du Dich über mich lustig – wo Du doch der Herr der Welten bist?']] },
+  { lines: [['allah', 'Ich mache Mich nicht über dich lustig – doch Ich vermag, was Ich will.']], src: 'Ṣaḥīḥ Muslim 187', extra: 3 },
+  { lines: [['n', 'In einer anderen Überlieferung heißt es:'], ['allah', 'Geh und betritt die Jannah – für dich ist das Gleiche wie die Welt und zehnmal so viel.']], src: 'Ṣaḥīḥ al-Bukhārī 6571 · Ṣaḥīḥ Muslim 186', extra: 2 },
+  { lines: [['n', 'Und es heißt: Das ist derjenige mit dem niedrigsten Rang in der Jannah.']], src: 'Ṣaḥīḥ al-Bukhārī 6571', extra: 1 },
+];
+const C = []; { let tt = 5.5;
+  for (const c of RAW) { const lt = []; let k = tt + .5;
+    for (const [, s] of c.lines) { lt.push(k); k += Math.max(2.0, s.length / 15.5); }
+    const e = k + .8 + (c.extra || 0); C.push({ ...c, s: tt, e, lt }); tt = e; } }
+const OUT = C[C.length - 1].e, DURATION = OUT + 10;
+
+// ---------- world ----------
+const GY = 1150, TREES = [{ x: 1300, s: 1.0, b: 0, c: 2 }, { x: 2100, s: 1.25, b: .5, c: 4 }, { x: 2780, s: 1.5, b: 1, c: 5 }], GATE = 3170;
+const manKF = [[C[0].s, 140], [C[0].e - .8, 620], [C[3].lt[1] + .9, 620], [C[3].lt[1] + 4.9, 1230], [C[4].lt[1] + .5, 1230], [C[4].lt[1] + 5.5, 2050], [C[5].s + 2.8, 2050], [C[5].s + 8.5, 2840], [C[7].s + 2.6, 2840], [C[7].s + 6.5, 3170]];
+const camKF = [[0, -60], [C[0].e - .5, 180], [C[2].s, 180], [C[2].s + 2.2, 520], [C[3].lt[1] + .9, 520], [C[3].lt[1] + 4.9, 800], [C[4].s + .2, 800], [C[4].s + 2.6, 1380], [C[4].lt[1] + 2, 1380], [C[4].lt[1] + 5.5, 1560], [C[5].s + .1, 1560], [C[5].s + 2.8, 2630]];
+const treeRise = i => [C[2].s + .4, C[4].s + .6, C[5].s + .8][i];
+const facing = t => (t > C[1].s + .3 && t < C[2].s + .6) ? -1 : 1;
+const R0 = rng(3);
+const STARS = Array.from({ length: 140 }, () => ({ x: R0() * 1600, y: R0() * 1000, r: .6 + R0() * 1.8, ph: R0() * 6.28, p: .1 + R0() * .15 }));
+const hill = (x, f, a) => Math.sin(x * f) * a + Math.sin(x * f * 2.7 + 1.3) * a * .4;
+
+function drawSky(t, cam) {
+  const k = clamp((cam - 100) / 2400);
+  const top = k < .5 ? mixc([38, 10, 6], [6, 26, 20], k * 2) : mixc([6, 26, 20], [40, 52, 30], (k - .5) * 2);
+  const bot = k < .5 ? mixc([120, 40, 12], [18, 70, 52], k * 2) : mixc([18, 70, 52], [200, 160, 80], (k - .5) * 2);
+  const g = ctx.createLinearGradient(0, 0, 0, GY); g.addColorStop(0, rgb(top)); g.addColorStop(1, rgb(bot));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const s of STARS) { const x = ((s.x - cam * s.p) % 1600 + 1600) % 1600 - 260; const a = (.4 + .4 * Math.sin(t * 2 + s.ph)) * clamp((cam - 200) / 600) * (1 - .6 * clamp((k - .7) / .3));
+    ctx.fillStyle = `rgba(255,240,210,${a})`; ctx.beginPath(); ctx.arc(x, s.y, s.r, 0, 6.283); ctx.fill(); }
+  ctx.restore();
+}
+function drawFire(t, cam) {
+  const sx = -cam; if (sx + 520 < 0) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(sx + 80, GY, 20, sx + 80, GY, 620);
+  g.addColorStop(0, 'rgba(255,120,30,.55)'); g.addColorStop(.5, 'rgba(160,40,10,.25)'); g.addColorStop(1, 'rgba(100,20,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(sx - 600, GY - 700, 1300, 900);
+  for (let i = 0; i < 14; i++) { const fx = sx - 120 + i * 32, h = 90 + 60 * Math.sin(t * 3 + i * 1.7) * Math.sin(t * 2.1 + i);
+    const fg = ctx.createLinearGradient(0, GY, 0, GY - h - 80); fg.addColorStop(0, 'rgba(255,150,40,.5)'); fg.addColorStop(1, 'rgba(255,80,10,0)');
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.moveTo(fx - 30, GY); ctx.quadraticCurveTo(fx + 10 * Math.sin(t * 4 + i), GY - h, fx + 4, GY - h - 70); ctx.quadraticCurveTo(fx + 20, GY - h * .5, fx + 30, GY); ctx.fill(); }
+  const r = rng(8); for (let i = 0; i < 50; i++) { const x = sx - 150 + r() * 520, sp = 40 + r() * 90, y = GY - ((t * sp + r() * 800) % 800);
+    ctx.fillStyle = `rgba(255,${140 + r() * 80 | 0},60,${.8 * (1 - (GY - y) / 800)})`; ctx.beginPath(); ctx.arc(x + Math.sin(t + i) * 12, y, 1.5 + r() * 2, 0, 6.283); ctx.fill(); }
+  ctx.restore();
+}
+function drawGround(t, cam) {
+  const k = clamp((cam - 100) / 2400);
+  // far hills
+  ctx.fillStyle = rgb(mixc([30, 12, 8], [14, 48, 36], clamp(k * 1.6)), .9);
+  ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, GY - 120 + hill(x + cam * .35, .004, 40)); ctx.lineTo(W, H); ctx.fill();
+  // near ground
+  const gg = ctx.createLinearGradient(0, GY - 40, 0, H); gg.addColorStop(0, rgb(mixc([26, 10, 6], [10, 36, 26], clamp(k * 1.6)))); gg.addColorStop(1, '#020806');
+  ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, GY + hill(x + cam, .006, 6)); ctx.lineTo(W, H); ctx.fill();
+  // path of light
+  ctx.strokeStyle = `rgba(232,199,122,${.15 + .3 * k})`; ctx.lineWidth = 3; ctx.setLineDash([18, 22]); ctx.lineDashOffset = cam;
+  ctx.beginPath(); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, GY + 14 + hill(x + cam, .006, 6)); ctx.stroke(); ctx.setLineDash([]);
+}
+function drawTree(t, tr, i, cam) {
+  const rise = easeOut((t - treeRise(i)) / 1.8); if (rise <= 0) return;
+  const x = tr.x - cam; if (x < -500 || x > W + 500) return;
+  const s = tr.s * (.2 + .8 * rise), b = tr.b, h = 300 * s;
+  ctx.save(); ctx.globalAlpha = clamp(rise * 1.5);
+  // glow
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const gl = ctx.createRadialGradient(x, GY - h * .8, 10, x, GY - h * .8, 260 * s);
+  gl.addColorStop(0, `rgba(243,217,143,${.25 + .3 * b + .4 * (1 - rise)})`); gl.addColorStop(1, 'rgba(243,217,143,0)');
+  ctx.fillStyle = gl; ctx.fillRect(x - 300 * s, GY - h * 1.8, 600 * s, h * 1.8); ctx.restore();
+  // shade + spring
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, GY + 6, 160 * s, 16 * s, 0, 0, 6.283); ctx.fill();
+  const pg = ctx.createRadialGradient(x + 95 * s, GY + 8, 2, x + 95 * s, GY + 8, 55 * s); pg.addColorStop(0, 'rgba(180,235,255,.9)'); pg.addColorStop(1, 'rgba(90,170,210,.2)');
+  ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(x + 95 * s, GY + 8, 55 * s, 10 * s, 0, 0, 6.283); ctx.fill();
+  for (let j = 0; j < 4; j++) { const a = .5 + .5 * Math.sin(t * 3 + j * 2); ctx.fillStyle = `rgba(255,255,255,${a * .8})`; ctx.beginPath(); ctx.arc(x + (70 + j * 15) * s, GY + 6 + (j % 2) * 3, 2, 0, 6.283); ctx.fill(); }
+  // trunk
+  const tg = ctx.createLinearGradient(x - 20 * s, 0, x + 20 * s, 0); tg.addColorStop(0, '#3b2a14'); tg.addColorStop(.5, '#8a6a34'); tg.addColorStop(1, '#3b2a14');
+  ctx.fillStyle = tg; ctx.beginPath(); ctx.moveTo(x - 22 * s, GY); ctx.quadraticCurveTo(x - 10 * s, GY - h * .45, x - 6 * s, GY - h * .75); ctx.lineTo(x + 6 * s, GY - h * .75); ctx.quadraticCurveTo(x + 10 * s, GY - h * .45, x + 22 * s, GY); ctx.fill();
+  ctx.strokeStyle = '#6b4f24'; ctx.lineWidth = 8 * s; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, GY - h * .55); ctx.lineTo(x - 60 * s, GY - h * .8); ctx.moveTo(x, GY - h * .6); ctx.lineTo(x + 55 * s, GY - h * .85); ctx.stroke();
+  // canopy
+  const r = rng(20 + i), n = 10 + tr.c * 3;
+  for (let j = 0; j < n; j++) { const a = r() * 6.283, d = r() * 110 * s, cx = x + Math.cos(a) * d * 1.3, cy = GY - h * .95 + Math.sin(a) * d * .6, rr = (45 + r() * 35) * s;
+    const cg = ctx.createRadialGradient(cx - rr * .3, cy - rr * .4, 2, cx, cy, rr);
+    cg.addColorStop(0, rgb(mixc([90, 150, 90], [190, 210, 120], b))); cg.addColorStop(1, rgb(mixc([16, 60, 38], [40, 100, 50], b)));
+    ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 6.283); ctx.fill(); }
+  // fruits / lights
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let j = 0; j < 6 + tr.c * 5; j++) { const a = r() * 6.283, d = r() * 140 * s, fx = x + Math.cos(a) * d * 1.2, fy = GY - h * .95 + Math.sin(a) * d * .6;
+    const tw = .5 + .5 * Math.sin(t * 2.5 + j); ctx.fillStyle = `rgba(255,${210 + 40 * b | 0},140,${(.35 + .5 * b) * tw})`; ctx.shadowColor = 'rgba(255,220,140,1)'; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(fx, fy, (3 + 4 * b) * s, 0, 6.283); ctx.fill(); }
+  ctx.restore();
+  ctx.restore();
+}
+function drawGate(t, cam) {
+  const x = GATE - cam; if (x < -700 || x > W + 700) return;
+  const open = ease((t - (C[7].s + .6)) / 3.0), hgt = 660, wd = 440;
+  ctx.save();
+  // light behind
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const lg = ctx.createRadialGradient(x, GY - 320, 20, x, GY - 320, 700); lg.addColorStop(0, `rgba(255,240,200,${.5 + .5 * open})`); lg.addColorStop(1, 'rgba(255,220,150,0)');
+  ctx.fillStyle = lg; ctx.fillRect(x - 800, GY - 1100, 1600, 1300); ctx.restore();
+  // walls
+  const wg = ctx.createLinearGradient(0, GY - 200, 0, GY); wg.addColorStop(0, '#e8d3a0'); wg.addColorStop(1, '#9c7a3c');
+  ctx.fillStyle = wg; ctx.fillRect(x - 1000, GY - 190, 2000, 190);
+  ctx.fillStyle = '#c99a45'; for (let k = -1000; k < 1000; k += 60) ctx.fillRect(x + k, GY - 215, 34, 30);
+  const arch = () => { ctx.beginPath(); ctx.moveTo(x - wd / 2, GY); ctx.lineTo(x - wd / 2, GY - hgt * .62); ctx.quadraticCurveTo(x - wd / 2, GY - hgt * .92, x, GY - hgt); ctx.quadraticCurveTo(x + wd / 2, GY - hgt * .92, x + wd / 2, GY - hgt * .62); ctx.lineTo(x + wd / 2, GY); ctx.closePath(); };
+  // frame
+  ctx.fillStyle = gold(x - wd / 2 - 60, 0, x + wd / 2 + 60, 0);
+  ctx.beginPath(); ctx.moveTo(x - wd / 2 - 60, GY); ctx.lineTo(x - wd / 2 - 60, GY - hgt * .6); ctx.quadraticCurveTo(x - wd / 2 - 60, GY - hgt * .98, x, GY - hgt - 70); ctx.quadraticCurveTo(x + wd / 2 + 60, GY - hgt * .98, x + wd / 2 + 60, GY - hgt * .6); ctx.lineTo(x + wd / 2 + 60, GY); ctx.fill();
+  ctx.fillStyle = '#F3D98F'; star8(x, GY - hgt - 12, 22, t * .3); ctx.fill();
+  // opening light
+  ctx.save(); arch(); ctx.clip();
+  const og = ctx.createLinearGradient(0, GY - hgt, 0, GY); og.addColorStop(0, '#fffaf0'); og.addColorStop(1, '#ffe3a0');
+  ctx.fillStyle = og; ctx.fillRect(x - wd, GY - hgt, wd * 2, hgt);
+  // doors
+  const dw = wd / 2 * (1 - open * .92);
+  for (const sd of [-1, 1]) {
+    const x0 = sd < 0 ? x - wd / 2 : x + wd / 2 - dw;
+    const dg = ctx.createLinearGradient(x0, 0, x0 + dw, 0); dg.addColorStop(0, '#8a6326'); dg.addColorStop(.5, '#d9b264'); dg.addColorStop(1, '#8a6326');
+    ctx.fillStyle = dg; ctx.fillRect(x0, GY - hgt, dw, hgt);
+    ctx.strokeStyle = 'rgba(80,50,15,.6)'; ctx.lineWidth = 3; for (let k = 1; k < 6; k++) { ctx.beginPath(); ctx.moveTo(x0 + 8, GY - k * hgt / 6); ctx.lineTo(x0 + dw - 8, GY - k * hgt / 6); ctx.stroke(); }
+    if (dw > 30) { ctx.fillStyle = 'rgba(255,240,190,.8)'; star8(x0 + dw / 2, GY - hgt * .45, Math.min(30, dw * .3), 0); ctx.fill(); }
+  }
+  ctx.restore();
+  // voices: rising glints
+  const va = fadeIn(t, C[5].lt[1] - .3, 1.5);
+  if (va > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const r = rng(77);
+    for (let k = 0; k < 60; k++) { const px = x + (r() - .5) * 900, sp = 25 + r() * 50, py = GY - 150 - ((t * sp + r() * 900) % 900);
+      ctx.fillStyle = `rgba(255,236,180,${va * .8 * (.5 + .5 * Math.sin(t * 3 + k))})`; ctx.beginPath(); ctx.arc(px + Math.sin(t + k) * 15, py, 1.5 + r() * 2.5, 0, 6.283); ctx.fill(); }
+    ctx.restore(); }
+  ctx.restore();
+}
+let lastX = null;
+function drawMan(t, cam) {
+  const wx = key(t, manKF), x = wx - cam, y = GY + 4;
+  const enter = clamp((wx - 2900) / 260); const a = fadeIn(t, C[0].s - .3, 1) * (1 - enter);
+  if (a <= 0) return;
+  const moving = Math.abs(key(t + .05, manKF) - wx) > .4, ph = wx / 38;
+  const crawl = clamp((C[0].s + 3.2 - t) / .8), stumble = t > C[0].s + 2.4 && t < C[0].e ? Math.max(0, Math.sin((t - C[0].s) * 2.2)) * .35 : 0;
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.scale(facing(t) * 1.35, 1.35);
+  ctx.rotate(stumble * .5);
+  const sw = moving ? Math.sin(ph) : 0;
+  const P = (sx, sy, cx, cy) => [lerp(sx, cx, crawl), lerp(sy, cy, crawl)];
+  const hip = P(0, -70, -10, -45), neck = P(4, -128, 40, -62), head = P(6, -150, 62, -70);
+  const footA = P(20 * sw, 0, -40 + 8 * sw, 0), footB = P(-20 * sw, 0, -20 - 8 * sw, 0), knA = P(10 * sw + 4, -36, -30, -6), knB = P(-10 * sw + 4, -36, -12, -6);
+  const hA = P(-16 * sw, -78, 40 + 6 * sw, -2), hB = P(16 * sw, -78, 55 - 6 * sw, -2), elA = P(-8 * sw, -103, 42, -30), elB = P(8 * sw, -103, 50, -30);
+  const limbs = [[hip, knA, footA], [hip, knB, footB], [neck, elA, hA], [neck, elB, hB], [hip, neck]];
+  for (const [w, col] of [[17, 'rgba(232,199,122,.9)'], [11, '#081510']]) {
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (w > 12) { ctx.shadowColor = 'rgba(243,217,143,.7)'; ctx.shadowBlur = 14; } else ctx.shadowBlur = 0;
+    for (const l of limbs) { ctx.beginPath(); ctx.moveTo(...l[0]); for (const p of l.slice(1)) ctx.lineTo(...p); ctx.stroke(); }
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(head[0], head[1], w > 12 ? 19 : 15.5, 0, 6.283); ctx.fill();
+  }
+  ctx.restore();
+}
+function flood(t) {
+  const k = fadeIn(t, C[7].s + 2.5, 3.5) * (1 - fadeIn(t, C[8].s + .3, 1.2));
+  if (k <= 0) return;
+  const g = ctx.createRadialGradient(540, 700, 50, 540, 700, 1300); g.addColorStop(0, `rgba(255,250,235,${k})`); g.addColorStop(1, `rgba(255,225,160,${k * .85})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+function globe(x, y, r, a, t) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; const hg = ctx.createRadialGradient(x, y, r * .8, x, y, r * 1.6); hg.addColorStop(0, 'rgba(243,217,143,.35)'); hg.addColorStop(1, 'rgba(243,217,143,0)');
+  ctx.fillStyle = hg; ctx.fillRect(x - r * 2, y - r * 2, r * 4, r * 4); ctx.restore();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.save(); ctx.clip();
+  const sg = ctx.createRadialGradient(x - r * .4, y - r * .4, r * .1, x, y, r); sg.addColorStop(0, '#5fb3c9'); sg.addColorStop(1, '#0f3d55'); ctx.fillStyle = sg; ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  const rr = rng(4); ctx.fillStyle = 'rgba(120,170,90,.9)';
+  for (let k = 0; k < 9; k++) { const cx = x + ((rr() * 2.4 - 1.2 + t * .05) % 2.4 + 2.4) % 2.4 * r - 1.2 * r, cy = y + (rr() - .5) * 1.4 * r; ctx.beginPath(); ctx.ellipse(cx, cy, r * (.15 + rr() * .25), r * (.1 + rr() * .18), rr() * 3, 0, 6.283); ctx.fill(); }
+  ctx.restore(); ctx.strokeStyle = gold(x - r, 0, x + r, 0); ctx.lineWidth = Math.max(3, r * .05); ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.stroke();
+  ctx.restore();
+}
+function tenScene(t) {
+  const a = fadeIn(t, C[8].s, 1.2); if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  const g = ctx.createRadialGradient(540, 760, 50, 540, 860, 1300); g.addColorStop(0, '#1d5a43'); g.addColorStop(.5, '#0d3526'); g.addColorStop(1, '#04140e');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(232,199,122,.05)'; ctx.lineWidth = 2;
+  for (let y = -60; y < H + 120; y += 120) for (let x = (Math.round(y / 120) % 2) * 60 - 60; x < W + 120; x += 120) { star8(x, y, 34, Math.PI / 8); ctx.stroke(); }
+  ctx.restore();
+  const t1 = C[8].lt[1] + 2.2, one = fadeIn(t, C[8].s + .8, 1) * (1 - fadeIn(t, t1, .8)) * (1 - fadeIn(t, OUT, .8));
+  globe(540, 700, 170, one * a, t);
+  text('die ganze Welt', 540, 930, 'italic 500 44px "Cormorant Garamond"', '#F5EFE3', one * a);
+  for (let k = 0; k < 10; k++) { const row = k < 5 ? 0 : 1, col = k % 5; const p = easeOut((t - t1 - .3 - k * .22) / .6);
+    if (p <= 0) continue; const ga = clamp(p * 1.3) * (1 - fadeIn(t, OUT, .8));
+    globe(540 + (col - 2) * 190, 560 + row * 200, 78 * (.5 + .5 * p), ga, t); }
+  const xa = fadeIn(t, t1 + 2.6, .8) * (1 - fadeIn(t, OUT, .8));
+  text('× 10', 540, 950, '700 120px Amiri', '#F3D98F', xa, 'rgba(243,217,143,.7)');
+}
+
+// ---------- text band ----------
+function band(t) {
+  const g = ctx.createLinearGradient(0, 1160, 0, H); g.addColorStop(0, 'rgba(2,10,7,0)'); g.addColorStop(.15, 'rgba(2,10,7,.85)'); g.addColorStop(1, 'rgba(2,10,7,.94)');
+  ctx.fillStyle = g; ctx.fillRect(0, 1160, W, H - 1160);
+  for (const c of C) {
+    const a = fadeInOut(t, c.s + .1, .6, c.e - .6, .6); if (a <= 0) continue;
+    let y = 1310;
+    c.lines.forEach(([type, str], i) => {
+      const la = a * fadeIn(t, c.lt[i], .7);
+      if (type === 'n') { const f = '500 44px "Cormorant Garamond"'; for (const ln of wrap(str, f, 940)) { text(ln, 540, y, f, '#F5EFE3', la); y += 54; } y += 18; }
+      else { text(type === 'he' ? 'ER SAGT' : 'ALLAH SAGT', 540, y, '700 28px "Cormorant Garamond"', type === 'he' ? 'rgba(245,239,227,.6)' : '#E8C77A', la); y += 44;
+        const f = type === 'he' ? 'italic 500 46px "Cormorant Garamond"' : 'italic 600 48px "Cormorant Garamond"';
+        const lines = wrap('„' + str + '“', f, 940); for (const ln of lines) { text(ln, 540, y, f, type === 'he' ? '#F5EFE3' : '#F3D98F', la, type === 'allah' ? 'rgba(243,217,143,.45)' : null); y += 56; } y += 22; }
+    });
+    if (c.src) text(c.src, 540, Math.max(y + 6, 1640), '600 32px "Cormorant Garamond"', '#E8C77A', a * fadeIn(t, c.lt[c.lt.length - 1] + 1, .7));
+  }
+}
+
+// ---------- main ----------
+function draw(t) {
+  const cam = key(t, camKF);
+  drawSky(t, cam); drawFire(t, cam); drawGround(t, cam);
+  drawGate(t, cam);
+  TREES.forEach((tr, i) => drawTree(t, tr, i, cam));
+  drawMan(t, cam);
+  flood(t);
+  tenScene(t);
+  // title
+  const m = ease((t - 3.0) / 1.0), ta = 1 - fadeIn(t, OUT, .8);
+  const ia = fadeIn(t, .2, 1);
+  if (t < 4.6) { ctx.fillStyle = `rgba(2,8,6,${.55 * (1 - m)})`; ctx.fillRect(0, 0, W, H); }
+  text('S E E L E N P R O V I A N T', W / 2, 90, '600 28px "Cormorant Garamond"', 'rgba(232,199,122,.8)', ia * ta);
+  text('آخِرُ مَنْ يَدْخُلُ الْجَنَّةَ', W / 2, lerp(780, 185, m), `700 ${lerp(120, 76, m)}px Amiri`, '#E8C77A', fadeIn(t, .3, 1.2) * ta, 'rgba(232,199,122,.6)');
+  text('Der letzte Mensch, der in die Jannah kommt', W / 2, lerp(920, 272, m), `600 ${lerp(54, 42, m)}px "Cormorant Garamond"`, '#F5EFE3', fadeIn(t, 1.0, 1) * ta);
+  text('Eine wahre Überlieferung', W / 2, lerp(995, 322, m), `italic 500 ${lerp(40, 32, m)}px "Cormorant Garamond"`, 'rgba(245,239,227,.7)', fadeIn(t, 1.5, 1) * ta * (1 - fadeIn(t, C[0].s + 3, 1)));
+  band(t);
+  // outro
+  const oa = fadeInOut(t, OUT + .5, 1.0, DURATION - 1.4, 1);
+  if (oa > 0) {
+    ctx.save(); ctx.globalAlpha = oa; ctx.fillStyle = gold(500, 0, 580, 0); star8(540, 470, 40, t * .2); ctx.fill(); ctx.restore();
+    fitText('وَسَارِعُوا إِلَىٰ مَغْفِرَةٍ مِنْ رَبِّكُمْ', 540, 620, 88, 960, 'Amiri', 700, '#E8C77A', oa, 'rgba(232,199,122,.6)');
+    fitText('وَجَنَّةٍ عَرْضُهَا السَّمَاوَاتُ وَالْأَرْضُ', 540, 740, 88, 960, 'Amiri', 700, '#E8C77A', oa * fadeIn(t, OUT + 1, .8), 'rgba(232,199,122,.6)');
+    const f = 'italic 500 46px "Cormorant Garamond"';
+    wrap('„Und eilt zur Vergebung eures Herrn und zu einem Paradies, so breit wie die Himmel und die Erde.“', f, 920).forEach((ln, k) => text(ln, 540, 870 + k * 56, f, '#F5EFE3', oa * fadeIn(t, OUT + 1.8, .8)));
+    text('Sure Āl ʿImrān 3:133', 540, 1010, '600 32px "Cormorant Garamond"', '#E8C77A', oa * fadeIn(t, OUT + 2.4, .8));
+    const f2 = '600 50px "Cormorant Garamond"';
+    wrap('Wenn das schon der Letzte ist – was wartet auf den, der sich heute bemüht?', f2, 900).forEach((ln, k) => text(ln, 540, 1220 + k * 62, f2, '#F3D98F', oa * fadeIn(t, OUT + 3.6, 1), 'rgba(243,217,143,.4)'));
+  }
+  const v = ctx.createRadialGradient(W / 2, H / 2, 450, W / 2, H / 2, 1150);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.5)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  const fi = 1 - fadeIn(t, 0, .8), fo = fadeIn(t, DURATION - 1.0, 1.0), f = Math.max(fi, fo);
+  if (f > 0) { ctx.fillStyle = `rgba(0,0,0,${f})`; ctx.fillRect(0, 0, W, H); }
+}
+window.DURATION = DURATION;
+window.HITS = C.map(c => c.s);
+window.FORMS = [treeRise(0), treeRise(1), treeRise(2), C[7].s + .6, C[8].lt[1] + 2.5, OUT];
+window.CARDS = C.map(c => [c.s, c.e]);
+window.MANKF = manKF;
+window.draw = draw;
+</script>
+</body></html>
