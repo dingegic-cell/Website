@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+</head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W = 1080, H = 1920;
+const ctx = document.getElementById('c').getContext('2d');
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const easeOut = x => 1 - Math.pow(1 - clamp(x), 3);
+const lerp = (a, b, t) => a + (b - a) * t;
+const fadeIn = (t, s, d) => ease((t - s) / d);
+const fadeInOut = (t, s, d, e, d2) => fadeIn(t, s, d) * (1 - fadeIn(t, e, d2));
+function gold(x0, y0, x1, y1) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, '#7a5a22'); g.addColorStop(.3, '#f3d98f'); g.addColorStop(.5, '#c99a45'); g.addColorStop(.75, '#5e4216'); g.addColorStop(1, '#b8893a');
+  return g;
+}
+function text(str, x, y, font, color, alpha, glow) {
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 30; }
+  ctx.fillStyle = color; ctx.fillText(str, x, y); ctx.restore();
+}
+function star8(x, y, r, rot) { ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + rot; const rr = i % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); }
+function wrap(str, font, maxW) { ctx.font = font; const out = []; let line = '';
+  for (const w of str.split(' ')) { const tl = line ? line + ' ' + w : w; if (ctx.measureText(tl).width > maxW && line) { out.push(line); line = w; } else line = tl; }
+  if (line) out.push(line); return out; }
+function fitText(str, x, y, size, maxW, family, weight, color, alpha, glow) {
+  ctx.font = `${weight} ${size}px ${family}`; const w = ctx.measureText(str).width; if (w > maxW) size = Math.floor(size * maxW / w);
+  text(str, x, y, `${weight} ${size}px ${family}`, color, alpha, glow); }
+
+// ---------- content ----------
+const ROUNDS = [
+  { ar: 'قُلْ هُوَ اللَّهُ أَحَدٌ', de: 'Sure al-Ikhlāṣ', eqs: [
+    { tok: ['1', '×', 'Al-Ikhlāṣ'], res: '⅓', unit: 'Koran', txt: '„Bei Dem, in Dessen Hand meine Seele ist: Sie entspricht einem Drittel des Korans.“', src: 'Ṣaḥīḥ al-Bukhārī 5013' },
+    { tok: ['3', '×', '⅓ Koran'], res: '1', unit: 'Koran', txt: '3× gelesen = vom Lohn her einmal der ganze Koran.' },
+    { tok: ['1 Koran', '×', '3', '6', '5', 'Tage'], res: '365', cnt: 365, unit: '× Koran', txt: 'Jeden Tag 3× – ein Jahr lang = der Lohn von 365-mal dem ganzen Koran.', note: '* vom Lohn her – es ersetzt nicht das Lesen des Korans' },
+  ] },
+];
+const KEYS = [['7', '8', '9', '÷'], ['4', '5', '6', '×'], ['1', '2', '3', '−'], ['0', '⅓', '=', '+']];
+const isKey = s => KEYS.flat().includes(s);
+// timeline
+const EQ = []; let tt = 1.9;
+ROUNDS.forEach((r, ri) => {
+  r.s = tt; tt += .5;   // head appears first
+  r.eqs.forEach((e, ei) => {
+    e.r = ri; e.s = tt; e.tokT = e.tok.map((_, k) => tt + .2 + k * .16);
+    e.eqT = e.tokT[e.tokT.length - 1] + .3; e.cntD = e.cnt ? 1.1 : 0;
+    e.e = e.eqT + e.cntD + Math.max(1.8, (e.txt.length + (e.note ? 40 : 0)) / 24) + .3;
+    tt = e.e; EQ.push(e);
+  });
+  r.e = tt;
+});
+const FIN = tt, SURA_D = 8.0, FIN2 = FIN + SURA_D, DURATION = FIN2 + 4.8;
+
+// ---------- drawing ----------
+const R0 = rng(5);
+const MOTES = Array.from({ length: 60 }, () => ({ x: R0() * W, y: R0() * H, r: 1 + R0() * 2.5, sp: 8 + R0() * 20, ph: R0() * 6.28 }));
+function drawBg(t) {
+  const g = ctx.createRadialGradient(W / 2, 860, 50, W / 2, 900, 1300);
+  g.addColorStop(0, '#1d5a43'); g.addColorStop(.5, '#0d3526'); g.addColorStop(1, '#04140e');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.strokeStyle = 'rgba(232,199,122,.05)'; ctx.lineWidth = 2;
+  for (let y = -60; y < H + 120; y += 120) for (let x = (Math.round(y / 120) % 2) * 60 - 60; x < W + 120; x += 120) { star8(x, y, 34, Math.PI / 8); ctx.stroke(); }
+  ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const m of MOTES) { const y = (m.y - t * m.sp + H * 10) % H; ctx.fillStyle = `rgba(243,217,143,${(.25 + .25 * Math.sin(t * 1.5 + m.ph)) * .5})`; ctx.beginPath(); ctx.arc(m.x, y, m.r, 0, 6.283); ctx.fill(); }
+  ctx.restore();
+}
+const CX0 = 150, CX1 = 930, CY0 = 410, CY1 = 1430, DY0 = 450, DY1 = 700;
+function keyPos(k) { for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (KEYS[r][c] === k) return [r, c]; return null; }
+function pressAmount(t, k) {
+  let p = 0;
+  for (const e of EQ) { e.tok.forEach((tk, i) => { if (tk === k) p = Math.max(p, 1 - clamp(Math.abs(t - e.tokT[i] - .06) / .16)); });
+    if (k === '=') p = Math.max(p, 1 - clamp(Math.abs(t - e.eqT - .06) / .2)); }
+  return p;
+}
+function calculator(t, a, glowRes) {
+  if (a <= 0) return;
+  const sl = (1 - easeOut((t - .3) / .7)) * 300;
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(0, sl);
+  // body
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 60; ctx.shadowOffsetY = 20;
+  const bg = ctx.createLinearGradient(0, CY0, 0, CY1); bg.addColorStop(0, '#16392c'); bg.addColorStop(1, '#0a2218');
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(CX0, CY0, CX1 - CX0, CY1 - CY0, 50); ctx.fill(); ctx.restore();
+  ctx.strokeStyle = gold(CX0, 0, CX1, 0); ctx.lineWidth = 6; ctx.beginPath(); ctx.roundRect(CX0, CY0, CX1 - CX0, CY1 - CY0, 50); ctx.stroke();
+  ctx.strokeStyle = 'rgba(232,199,122,.25)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(CX0 + 14, CY0 + 14, CX1 - CX0 - 28, CY1 - CY0 - 28, 40); ctx.stroke();
+  // display
+  const dg = ctx.createLinearGradient(0, DY0, 0, DY1); dg.addColorStop(0, '#04100b'); dg.addColorStop(1, '#0a1d15');
+  ctx.fillStyle = dg; ctx.beginPath(); ctx.roundRect(CX0 + 40, DY0, CX1 - CX0 - 80, DY1 - DY0, 26); ctx.fill();
+  ctx.strokeStyle = `rgba(232,199,122,${.35 + .5 * glowRes})`; ctx.lineWidth = 3; ctx.stroke();
+  if (glowRes > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const gg = ctx.createRadialGradient(540, DY1 - 70, 10, 540, DY1 - 70, 400);
+    gg.addColorStop(0, `rgba(243,217,143,${.22 * glowRes})`); gg.addColorStop(1, 'rgba(243,217,143,0)'); ctx.fillStyle = gg; ctx.fillRect(CX0 + 40, DY0, CX1 - CX0 - 80, DY1 - DY0); ctx.restore(); }
+  displayContent(t);
+  // keys
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+    const k = KEYS[r][c], x = 190 + c * 180, y = 745 + r * 168, w = 160, h = 140, p = pressAmount(t, k), op = c === 3 || k === '=';
+    ctx.save(); ctx.translate(0, p * 6);
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.roundRect(x, y + 8 - p * 6, w, h, 30); ctx.fill();
+    const kg = ctx.createLinearGradient(0, y, 0, y + h);
+    if (k === '=') { kg.addColorStop(0, '#f3d98f'); kg.addColorStop(1, '#b8893a'); } else if (op) { kg.addColorStop(0, '#2f6b52'); kg.addColorStop(1, '#1d4a38'); } else { kg.addColorStop(0, '#24503f'); kg.addColorStop(1, '#173a2d'); }
+    ctx.fillStyle = kg; ctx.beginPath(); ctx.roundRect(x, y, w, h, 30); ctx.fill();
+    if (p > 0) { ctx.save(); ctx.shadowColor = 'rgba(243,217,143,1)'; ctx.shadowBlur = 40 * p; ctx.strokeStyle = `rgba(243,217,143,${p})`; ctx.lineWidth = 4; ctx.stroke(); ctx.restore(); }
+    else { ctx.strokeStyle = 'rgba(232,199,122,.3)'; ctx.lineWidth = 2; ctx.stroke(); }
+    text(k, x + w / 2, y + h / 2 + 4, `${k === '⅓' ? 600 : 700} 66px Amiri`, k === '=' ? '#0b2a1d' : (op ? '#F3D98F' : '#F5EFE3'), 1);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function curEq(t) { let cur = null; for (const e of EQ) if (t >= e.s - .01) cur = e; return cur; }
+function displayContent(t) {
+  const e = curEq(t); if (!e) { text('0', CX1 - 70, DY1 - 75, '700 120px Amiri', 'rgba(243,217,143,.35)', 1); return; }
+  const fa = fadeIn(t, e.s, .25) * (1 - fadeIn(t, e.e - .3, .3));
+  // expression line (right aligned)
+  let str = ''; e.tok.forEach((tk, i) => { if (t >= e.tokT[i]) str += (str && !(/^\d$/.test(tk) && /\d$/.test(str)) ? ' ' : '') + tk; });
+  ctx.save(); ctx.globalAlpha = fa; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  let fs = 60; ctx.font = `400 ${fs}px Amiri`; while (ctx.measureText(str + (t >= e.eqT ? ' =' : '')).width > 680) { fs -= 2; ctx.font = `400 ${fs}px Amiri`; }
+  ctx.fillStyle = 'rgba(245,239,227,.8)'; ctx.fillText(str + (t >= e.eqT ? ' =' : ''), CX1 - 70, DY0 + 62);
+  // cursor
+  if (t < e.eqT && Math.floor(t * 3) % 2 === 0) { const w = ctx.measureText(str).width; ctx.fillStyle = 'rgba(243,217,143,.8)'; ctx.fillRect(CX1 - 66, DY0 + 35, 4, 54); }
+  // result
+  if (t >= e.eqT) {
+    const k = e.cnt ? easeOut((t - e.eqT) / e.cntD) : 1;
+    const num = e.cnt ? Math.round(e.cnt * k).toLocaleString('de-DE') : e.res;
+    const pop = 1 + .12 * Math.max(0, 1 - (t - e.eqT - e.cntD) / .35) * (t > e.eqT + e.cntD ? 1 : 0);
+    ctx.font = '600 50px "Cormorant Garamond"'; const uw = ctx.measureText(' ' + e.unit).width;
+    ctx.fillStyle = '#E8C77A'; ctx.fillText(' ' + e.unit, CX1 - 70, DY1 - 60);
+    ctx.save(); ctx.translate(CX1 - 70 - uw, DY1 - 70); ctx.scale(pop, pop);
+    ctx.font = '700 130px Amiri'; ctx.shadowColor = 'rgba(243,217,143,.8)'; ctx.shadowBlur = 30; ctx.fillStyle = '#F3D98F'; ctx.fillText(num, 0, 0); ctx.restore();
+  }
+  ctx.restore();
+}
+function lowerText(t) {
+  for (const e of EQ) {
+    const a = fadeInOut(t, e.eqT + Math.min(e.cntD, .3), .3, e.e - .25, .25); if (a <= 0) continue;
+    const f = 'italic 500 42px "Cormorant Garamond"'; let y = 1500;
+    for (const ln of wrap(e.txt, f, 940)) { text(ln, 540, y, f, '#F5EFE3', a); y += 52; }
+    if (e.src) { text(e.src, 540, y + 14, '600 32px "Cormorant Garamond"', '#E8C77A', a * fadeIn(t, e.eqT + .4, .3)); y += 52; }
+    if (e.note) text(e.note, 540, y + 20, 'italic 500 32px "Cormorant Garamond"', 'rgba(245,239,227,.65)', a * fadeIn(t, e.eqT + e.cntD + .3, .3));
+  }
+}
+
+// ---------- main ----------
+function draw(t) {
+  drawBg(t);
+  const m = ease((t - .9) / .6), ta = 1 - fadeIn(t, FIN, .4);
+  text('S E E L E N P R O V I A N T', W / 2, 70, '600 28px "Cormorant Garamond"', 'rgba(232,199,122,.8)', fadeIn(t, .2, 1));
+  text('Der Lohn-Rechner', W / 2, lerp(760, 145, m), `700 ${lerp(110, 64, m)}px "Cormorant Garamond"`, '#F3D98F', fadeIn(t, .3, 1) * ta, 'rgba(243,217,143,.5)');
+  text('Wie viel Lohn steckt in kleinen Taten?', W / 2, lerp(870, 210, m), `italic 500 ${lerp(46, 36, m)}px "Cormorant Garamond"`, 'rgba(245,239,227,.8)', fadeIn(t, .3, .5) * ta * (1 - fadeIn(t, ROUNDS[0].s, .4)));
+  ROUNDS.forEach(r => { const a = fadeInOut(t, r.s, .4, r.e - .3, .3); if (a <= 0) return;
+    fitText(r.ar, 540, 262, 76, 900, 'Amiri', 700, '#E8C77A', a, 'rgba(232,199,122,.55)');
+    text(r.de, 540, 350, '600 40px "Cormorant Garamond"', '#F5EFE3', a * fadeIn(t, r.s + .3, .6)); });
+  const e = curEq(t), glowRes = e && t >= e.eqT ? fadeIn(t, e.eqT, .3) * (1 - fadeIn(t, e.e - .3, .3)) : 0;
+  calculator(t, fadeIn(t, .3, .5) * (1 - fadeIn(t, FIN, .4)), glowRes);
+  lowerText(t);
+  // full surah: Arabic + transliteration + German
+  const sa = fadeInOut(t, FIN + .1, .4, FIN2 - .3, .3);
+  if (sa > 0) {
+    ctx.save(); ctx.globalAlpha = sa; ctx.fillStyle = 'rgba(4,20,14,.55)'; ctx.beginPath(); ctx.roundRect(60, 400, 960, 1340, 40); ctx.fill();
+    ctx.strokeStyle = gold(60, 0, 1020, 0); ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
+    text('Sure al-Ikhlāṣ · 112', 540, 465, '700 44px "Cormorant Garamond"', '#F3D98F', sa);
+    text('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ', 540, 545, '700 48px Amiri', 'rgba(232,199,122,.85)', sa * fadeIn(t, FIN + .3, .3));
+    const V = [
+      ['قُلْ هُوَ اللَّهُ أَحَدٌ', 'Qul huwa-llāhu aḥad', 'Sag: Er ist Allah, ein Einziger.'],
+      ['اللَّهُ الصَّمَدُ', 'Allāhu-ṣ-ṣamad', 'Allah, der Absolute – auf den alle angewiesen sind.'],
+      ['لَمْ يَلِدْ وَلَمْ يُولَدْ', 'Lam yalid wa lam yūlad', 'Er hat nicht gezeugt und ist nicht gezeugt worden,'],
+      ['وَلَمْ يَكُنْ لَهُ كُفُوًا أَحَدٌ', 'Wa lam yakun lahū kufuwan aḥad', 'und niemand ist Ihm gleich.'],
+    ];
+    V.forEach(([ar, tr, de], k) => {
+      const y = 680 + k * 265, va = sa * fadeIn(t, FIN + .5 + k * .45, .35);
+      ctx.save(); ctx.globalAlpha = va; ctx.fillStyle = gold(520, 0, 560, 0); star8(110, y, 22, 0); ctx.fill(); ctx.restore();
+      text(String(k + 1), 110, y + 2, '700 22px Amiri', '#0b2a1d', va);
+      text(ar, 540, y, '700 74px Amiri', '#F3D98F', va, 'rgba(232,199,122,.5)');
+      text(tr, 540, y + 82, 'italic 600 40px "Cormorant Garamond"', '#E8C77A', va);
+      fitText(de, 540, y + 132, 40, 880, '"Cormorant Garamond"', 500, '#F5EFE3', va);
+    });
+  }
+  // finale
+  const fa = fadeInOut(t, FIN2 + .2, .5, DURATION - .8, .6);
+  if (fa > 0) {
+    ctx.save(); ctx.globalAlpha = fa; ctx.fillStyle = gold(500, 0, 580, 0); star8(540, 560, 40, t * .2); ctx.fill(); ctx.restore();
+    text('وَاللَّهُ يُضَاعِفُ لِمَنْ يَشَاءُ', 540, 720, '700 104px Amiri', '#E8C77A', fa, 'rgba(232,199,122,.6)');
+    text('„Und Allah vervielfacht, wem Er will.“', 540, 850, 'italic 500 54px "Cormorant Garamond"', '#F5EFE3', fa * fadeIn(t, FIN2 + .5, .4));
+    text('Sure al-Baqara 2:261', 540, 925, '600 34px "Cormorant Garamond"', '#E8C77A', fa * fadeIn(t, FIN2 + .8, .4));
+    text('Kleine Taten.', 540, 1130, '700 72px "Cormorant Garamond"', '#F5EFE3', fa * fadeIn(t, FIN2 + 1.3, .4));
+    text('Riesige Zahlen.', 540, 1220, '700 72px "Cormorant Garamond"', '#F3D98F', fa * fadeIn(t, FIN2 + 1.7, .4), 'rgba(243,217,143,.5)');
+    text('Speichere dir den Rechner.', 540, 1400, 'italic 500 42px "Cormorant Garamond"', 'rgba(245,239,227,.75)', fa * fadeIn(t, FIN2 + 2.2, .4));
+  }
+  const v = ctx.createRadialGradient(W / 2, H / 2, 450, W / 2, H / 2, 1150);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.5)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  const f = Math.max(1 - fadeIn(t, 0, .3), fadeIn(t, DURATION - .5, .5)); if (f > 0) { ctx.fillStyle = `rgba(0,0,0,${f})`; ctx.fillRect(0, 0, W, H); }
+}
+window.DURATION = DURATION;
+window.HITS = ROUNDS.map(r => r.s);
+window.FORMS = [FIN, FIN2];
+window.KEYT = EQ.flatMap(e => e.tokT.filter((_, i) => isKey(e.tok[i])));
+window.EQT = EQ.map(e => [e.eqT, e.cntD, e.cnt || 0]);
+window.draw = draw;
+</script>
+</body></html>
