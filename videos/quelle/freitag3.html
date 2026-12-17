@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+</head><body>
+<canvas id="c" width="1440" height="2560"></canvas>
+<script>
+const W = 1080, H = 1920;
+const ctx = document.getElementById('c').getContext('2d');
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const easeOut = x => 1 - Math.pow(1 - clamp(x), 3);
+const lerp = (a, b, t) => a + (b - a) * t;
+const fadeIn = (t, s, d) => ease((t - s) / d);
+const fadeInOut = (t, s, d, e, d2) => fadeIn(t, s, d) * (1 - fadeIn(t, e, d2));
+function gold(x0, y0, x1, y1) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, '#7a5a22'); g.addColorStop(.3, '#f3d98f'); g.addColorStop(.5, '#c99a45'); g.addColorStop(.75, '#5e4216'); g.addColorStop(1, '#b8893a');
+  return g;
+}
+function text(str, x, y, font, color, alpha, glow) {
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 30; }
+  ctx.fillStyle = color; ctx.fillText(str, x, y); ctx.restore();
+}
+function star8(x, y, r, rot) { ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + rot; const rr = i % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); }
+function fitL(str, x, y, size, maxW, family, weight, color, alpha, glow) {
+  if (alpha <= 0) return; ctx.save(); ctx.font = `${weight} ${size}px ${family}`; let w = ctx.measureText(str).width; if (w > maxW) { size = Math.floor(size * maxW / w); ctx.font = `${weight} ${size}px ${family}`; }
+  ctx.globalAlpha = alpha; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 20; } ctx.fillStyle = color; ctx.fillText(str, x, y); ctx.restore(); }
+function fitText(str, x, y, size, maxW, family, weight, color, alpha, glow) {
+  ctx.font = `${weight} ${size}px ${family}`; const w = ctx.measureText(str).width; if (w > maxW) size = Math.floor(size * maxW / w);
+  text(str, x, y, `${weight} ${size}px ${family}`, color, alpha, glow); }
+const backOut = x => { x = clamp(x); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const EMO = s => `${s}px "Noto Color Emoji"`;
+
+// ---------- content ----------
+const ITEMS = [
+  { emo: ['🚿'], title: 'Ghusl machen', sub: 'rituelle Ganzkörperwaschung · Bukhārī 877', tag: 'Der Freitag beginnt mit Reinheit.' },
+  { emo: ['🌸', '👔', '🪥'], title: 'Parfüm, Siwāk & beste Kleidung', sub: 'Bukhārī 880 · Abū Dāwūd 343', tag: 'Duft, Sauberkeit, deine besten Sachen.' },
+  { emo: ['📖'], title: 'Sure al-Kahf lesen', sub: 'Licht bis zum nächsten Freitag · al-Ḥākim, ṣaḥīḥ', tag: 'Ein Licht – bis zum nächsten Freitag.' },
+  { saw: true, title: 'Viel Ṣalawāt ﷺ', sub: 'Abū Dāwūd 1047 · ṣaḥīḥ', tag: 'Dein Segen wird ihm ﷺ vorgelegt.' },
+  { emo: ['🤲'], title: 'Bittgebet am Freitag', sub: 'Die Stunde der Erhörung · Bukhārī 935', tag: 'Eine Stunde, in der Allah erhört.' },
+];
+const T0 = 1.45, ST = 3.1, CHK = 2.05;
+ITEMS[3].ex = 7.0; ITEMS[4].ex = 7.4;
+{ let tt = T0; ITEMS.forEach(it => { it.s = tt; it.c = tt + CHK; if (it.ex) { it.xs = it.c + .55; it.xe = it.xs + it.ex; tt = it.xe + .15; } else tt += ST; }); }
+const FIN = ITEMS[4].xe + .15, DURATION = FIN + 5.6;
+const curIdx = t => { let k = -1; ITEMS.forEach((it, i) => { if (t >= it.s) k = i; }); return t >= FIN ? 5 : k; };
+
+// ---------- background ----------
+const R0 = rng(5);
+const MOTES = Array.from({ length: 70 }, () => ({ x: R0() * W, y: R0() * H, r: 1 + R0() * 2.5, sp: 10 + R0() * 25, ph: R0() * 6.28 }));
+function drawBg(t) {
+  const g = ctx.createRadialGradient(W / 2, 700, 50, W / 2, 900, 1350);
+  g.addColorStop(0, '#1f6047'); g.addColorStop(.45, '#0d3526'); g.addColorStop(1, '#03110c');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.strokeStyle = 'rgba(232,199,122,.05)'; ctx.lineWidth = 2;
+  const off = (t * 6) % 120;
+  for (let y = -120; y < H + 120; y += 120) for (let x = (Math.round(y / 120) % 2) * 60 - 60; x < W + 120; x += 120) { star8(x, y + off, 34, Math.PI / 8); ctx.stroke(); }
+  ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const m of MOTES) { const y = (m.y - t * m.sp + H * 10) % H; ctx.fillStyle = `rgba(243,217,143,${(.25 + .25 * Math.sin(t * 1.5 + m.ph)) * .5})`; ctx.beginPath(); ctx.arc(m.x, y, m.r, 0, 6.283); ctx.fill(); }
+  ctx.restore();
+}
+
+// ---------- hero ----------
+const HX = 540, HY = 700, HR = 165;
+function rays(a, t, n = 18, len = 420, x = HX, y = HY) {
+  if (a <= 0) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(x, y); ctx.rotate(t * .15);
+  for (let i = 0; i < n; i++) { ctx.rotate(6.283 / n); const g = ctx.createLinearGradient(0, 0, 0, -len); g.addColorStop(0, `rgba(255,228,160,${.16 * a})`); g.addColorStop(1, 'rgba(255,228,160,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(-38, -len); ctx.lineTo(38, -len); ctx.lineTo(10, 0); ctx.fill(); }
+  ctx.restore();
+}
+function burst(x, y, k, seed, n = 26, dist = 160, col = '255,226,150') {
+  if (k <= 0 || k >= 1) return; const r = rng(seed); ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) { const a = r() * 6.283, d = dist * (.4 + .6 * r()) * easeOut(k), s = 2 + r() * 4;
+    ctx.fillStyle = `rgba(${col},${1 - k})`; ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, s * (1 - k * .5), 0, 6.283); ctx.fill(); }
+  ctx.restore();
+}
+function hero(t) {
+  const ha = fadeIn(t, T0 - .35, .3);
+  if (ha <= 0) return;
+  const k = curIdx(t);
+  rays(ha * (.7 + .3 * Math.sin(t * 2)), t);
+  ctx.save(); ctx.globalAlpha = ha;
+  // ring
+  const ig = ctx.createRadialGradient(HX, HY - 40, 10, HX, HY, HR); ig.addColorStop(0, '#2a6e54'); ig.addColorStop(1, '#0a2a1e');
+  ctx.fillStyle = ig; ctx.beginPath(); ctx.arc(HX, HY, HR, 0, 6.283); ctx.fill();
+  ctx.save(); ctx.shadowColor = 'rgba(243,217,143,.9)'; ctx.shadowBlur = 30; ctx.strokeStyle = gold(HX - HR, 0, HX + HR, 0); ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(HX, HY, HR, 0, 6.283); ctx.stroke(); ctx.restore();
+  ctx.save(); ctx.translate(HX, HY); ctx.rotate(t * .4); ctx.strokeStyle = 'rgba(232,199,122,.55)'; ctx.lineWidth = 3; ctx.setLineDash([4, 16]); ctx.beginPath(); ctx.arc(0, 0, HR + 26, 0, 6.283); ctx.stroke(); ctx.restore();
+  for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 - t * .25; ctx.fillStyle = '#E8C77A'; star8(HX + Math.cos(a) * (HR + 26), HY + Math.sin(a) * (HR + 26), 8, 0); ctx.fill(); }
+  // progress arc (items checked)
+  const done = ITEMS.reduce((s, it) => s + easeOut((t - it.c) / .35), 0) / ITEMS.length;
+  if (done > 0) { ctx.save(); ctx.strokeStyle = '#F3D98F'; ctx.lineWidth = 9; ctx.shadowColor = 'rgba(255,230,160,1)'; ctx.shadowBlur = 20; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(HX, HY, HR + 50, -Math.PI / 2, -Math.PI / 2 + 6.283 * done); ctx.stroke(); ctx.restore(); }
+  ctx.restore();
+  // content
+  ITEMS.forEach((it, i) => {
+    const pin = backOut((t - it.s) / .45), pout = i < 4 ? fadeIn(t, ITEMS[i + 1].s - .18, .18) : fadeIn(t, FIN - .18, .18);
+    const a = clamp((t - it.s) / .15) * (1 - pout) * ha; if (a <= 0) return;
+    const sc = Math.max(.01, pin) * (1 - .4 * pout);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(HX, HY); ctx.scale(sc, sc); ctx.rotate((1 - clamp(pin)) * -.4);
+    if (it.saw) { text('ﷺ', 0, 10, '700 230px Amiri', '#F3D98F', 1, 'rgba(243,217,143,.9)'); }
+    else if (it.emo.length === 1) { ctx.fillStyle = '#000'; ctx.font = EMO(170); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.emo[0], 0, 10); }
+    else { const P = [[-62, -50], [62, -50], [0, 62]]; it.emo.forEach((e, j) => { const p = backOut((t - it.s - .12 - j * .14) / .4); if (p <= 0) return;
+      ctx.save(); ctx.translate(P[j][0], P[j][1]); ctx.scale(p, p); ctx.fillStyle = '#000'; ctx.font = EMO(104); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e, 0, 6); ctx.restore(); }); }
+    ctx.restore();
+    // check pop on hero
+    const ck = (t - it.c) / .6; if (ck > 0 && ck < 1 && i === curIdx(t)) burst(HX, HY, ck, 50 + i, 34, 260);
+    // tagline + counter
+    text(it.tag, 540, 965, 'italic 500 44px "Cormorant Garamond"', '#F5EFE3', a * fadeIn(t, it.s + .15, .25));
+  });
+  // counter pill
+  const ci = curIdx(t);
+  if (ci >= 0 && ci < 5) { const pa = ha * (1 - fadeIn(t, FIN - .2, .2));
+    ctx.save(); ctx.globalAlpha = pa; ctx.fillStyle = 'rgba(4,20,14,.7)'; ctx.beginPath(); ctx.roundRect(470, 412, 140, 50, 25); ctx.fill(); ctx.strokeStyle = '#c99a45'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+    text(`${ci + 1} / 5`, 540, 439, '700 30px Amiri', '#F3D98F', pa); }
+  // finale in hero
+  const fa = backOut((t - FIN) / .5);
+  if (fa > 0) { const a = clamp((t - FIN) / .15) * (1 - fadeIn(t, DURATION - .6, .5));
+    burst(HX, HY, (t - FIN) / .9, 99, 60, 380);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(HX, HY); ctx.scale(fa, fa); text('5/5', 0, 8, '700 150px Amiri', '#F3D98F', 1, 'rgba(243,217,143,.9)'); ctx.restore();
+    text('Wie viele schaffst du?', 540, 965, 'italic 600 50px "Cormorant Garamond"', '#F3D98F', a * fadeIn(t, FIN + .3, .3), 'rgba(243,217,143,.4)'); }
+}
+
+// ---------- checklist rows ----------
+const RY0 = 1030, RH = 112, RS = 128, RX0 = 70, RX1 = 1010;
+function rows(t) {
+  ITEMS.forEach((it, i) => {
+    const y = RY0 + i * RS, sl = easeOut((t - it.s) / .35); if (sl <= 0) return;
+    const cur = curIdx(t) === i, chk = easeOut((t - it.c) / .3), flash = Math.max(0, 1 - (t - it.c) / .5) * (t > it.c ? 1 : 0);
+    const finGlow = t > FIN ? .5 + .5 * Math.sin((t - FIN) * 5 - i * .9) : 0;
+    ctx.save(); ctx.translate((1 - sl) * 700, 0); ctx.globalAlpha = sl;
+    ctx.fillStyle = cur ? 'rgba(20,60,44,.92)' : 'rgba(6,26,19,.82)'; ctx.beginPath(); ctx.roundRect(RX0, y, RX1 - RX0, RH, 26); ctx.fill();
+    ctx.save(); if (cur || flash > 0 || finGlow > 0) { ctx.shadowColor = 'rgba(243,217,143,.9)'; ctx.shadowBlur = 25 * Math.max(cur ? .6 : 0, flash, finGlow * .7); }
+    ctx.strokeStyle = cur ? gold(RX0, 0, RX1, 0) : `rgba(232,199,122,${.3 + .5 * chk})`; ctx.lineWidth = cur ? 4 : 2; ctx.stroke(); ctx.restore();
+    if (flash > 0) { ctx.fillStyle = `rgba(255,236,180,${.25 * flash})`; ctx.fill(); }
+    // checkbox
+    const bx = RX0 + 62, by = y + RH / 2;
+    ctx.strokeStyle = '#E8C77A'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(bx, by, 30, 0, 6.283); ctx.stroke();
+    if (chk > 0) { ctx.save(); ctx.translate(bx, by); const pop = 1 + .25 * Math.sin(Math.PI * clamp((t - it.c) / .3)); ctx.scale(pop, pop);
+      ctx.fillStyle = gold(-30, 0, 30, 0); ctx.beginPath(); ctx.arc(0, 0, 30 * chk, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = '#0b2a1d'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; const d = easeOut((t - it.c - .08) / .25);
+      ctx.setLineDash([52 * d, 80]); ctx.beginPath(); ctx.moveTo(-13, 1); ctx.lineTo(-4, 11); ctx.lineTo(14, -10); ctx.stroke(); ctx.restore(); }
+    // icon
+    if (it.saw) text('ﷺ', RX0 + 150, by + 4, '700 52px Amiri', '#F3D98F', 1);
+    else { ctx.fillStyle = '#000'; ctx.font = EMO(46); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.emo[0], RX0 + 150, by + 2); }
+    fitL(it.title, RX0 + 200, by - 18, 44, 700, '"Cormorant Garamond"', 700, chk > .5 ? '#F3D98F' : '#F5EFE3', 1);
+    fitL(it.sub, RX0 + 200, by + 26, 28, 700, '"Cormorant Garamond"', 600, 'rgba(232,199,122,.85)', 1);
+    ctx.restore();
+    burst(bx, by, (t - it.c) / .55, 10 + i, 20, 90);
+  });
+}
+
+// ---------- explanation overlays ----------
+function wrapC(str, font, maxW) { ctx.font = font; const out = []; let line = '';
+  for (const w of str.split(' ')) { const tl = line ? line + ' ' + w : w; if (ctx.measureText(tl).width > maxW && line) { out.push(line); line = w; } else line = tl; }
+  if (line) out.push(line); return out; }
+function para(str, y, font, col, a, lh, glow) { for (const ln of wrapC(str, font, 860)) { text(ln, 540, y, font, col, a, glow); y += lh; } return y; }
+function card(a, t) {
+  ctx.save(); ctx.globalAlpha = a * .9; ctx.fillStyle = '#03120c'; ctx.fillRect(0, 0, W, H); ctx.restore();
+  rays(a * .5, t, 16, 700, 540, 300);
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(14,52,38,.92)'; ctx.beginPath(); ctx.roundRect(60, 400, 960, 1300, 44); ctx.fill();
+  ctx.strokeStyle = gold(60, 0, 1020, 0); ctx.lineWidth = 4; ctx.stroke();
+  ctx.strokeStyle = 'rgba(232,199,122,.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(76, 416, 928, 1268, 34); ctx.stroke();
+  for (const [x, y] of [[76, 416], [1004, 416], [76, 1684], [1004, 1684]]) { ctx.fillStyle = '#E8C77A'; star8(x, y, 12, 0); ctx.fill(); }
+  ctx.restore();
+}
+function exSalawat(t) {
+  const it = ITEMS[3]; if (t < it.xs || t > it.xe + .05) return;
+  const a = fadeIn(t, it.xs, .3) * (1 - fadeIn(t, it.xe - .3, .3)), d = k => a * fadeIn(t, it.xs + k, .3);
+  card(a, t);
+  ctx.save(); ctx.translate(0, (1 - easeOut((t - it.xs) / .4)) * 60);
+  text('Ṣalawāt – so geht\'s', 540, 480, '700 54px "Cormorant Garamond"', '#F3D98F', a, 'rgba(243,217,143,.4)');
+  text('ARABISCH', 540, 548, '700 24px "Cormorant Garamond"', 'rgba(232,199,122,.6)', d(.25));
+  fitText('اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ', 540, 662, 80, 880, 'Amiri', 700, '#F3D98F', d(.3), 'rgba(243,217,143,.6)');
+  text('LATEINISCH', 540, 750, '700 24px "Cormorant Garamond"', 'rgba(232,199,122,.6)', d(.9));
+  fitText('Allāhumma ṣalli wa sallim ʿalā nabiyyinā Muḥammad', 540, 805, 46, 880, '"Cormorant Garamond"', 'italic 600', '#E8C77A', d(.95));
+  text('DEUTSCH', 540, 885, '700 24px "Cormorant Garamond"', 'rgba(232,199,122,.6)', d(1.6));
+  para('„O Allah, segne unseren Propheten Muhammad und schenke ihm Frieden.“', 940, '500 44px "Cormorant Garamond"', '#F5EFE3', d(1.65), 54);
+  ctx.save(); ctx.globalAlpha = d(2.5) * .7; ctx.fillStyle = '#E8C77A'; star8(540, 1085, 10, 0); ctx.fill(); ctx.fillRect(330, 1084, 180, 2); ctx.fillRect(570, 1084, 180, 2); ctx.restore();
+  const pp = backOut((t - it.xs - 2.6) / .45);
+  if (pp > 0) { ctx.save(); ctx.translate(540, 1180); ctx.scale(pp, pp);
+    text('1× Ṣalawāt = Allah segnet dich 10×', 0, 0, '700 60px "Cormorant Garamond"', '#F3D98F', clamp(pp), 'rgba(243,217,143,.6)'); ctx.restore(); }
+  burst(540, 1180, (t - it.xs - 2.6) / .7, 77, 40, 420);
+  text('Ṣaḥīḥ Muslim 408', 540, 1255, '600 32px "Cormorant Garamond"', '#E8C77A', d(2.9));
+  para('Am Freitag besonders viel – denn euer Segen wird ihm ﷺ vorgelegt.', 1360, 'italic 500 40px "Cormorant Garamond"', 'rgba(245,239,227,.85)', d(3.4), 50);
+  text('Abū Dāwūd 1047 · ṣaḥīḥ', 540, 1470, '600 30px "Cormorant Garamond"', '#E8C77A', d(3.6));
+  para('Kurzform beim Hören seines Namens: ṣallallāhu ʿalayhi wa sallam', 1570, 'italic 500 34px "Cormorant Garamond"', 'rgba(245,239,227,.65)', d(4.0), 44);
+  ctx.restore();
+}
+function exDua(t) {
+  const it = ITEMS[4]; if (t < it.xs || t > it.xe + .05) return;
+  const a = fadeIn(t, it.xs, .3) * (1 - fadeIn(t, it.xe - .3, .3)), d = k => a * fadeIn(t, it.xs + k, .3);
+  card(a, t);
+  ctx.save(); ctx.translate(0, (1 - easeOut((t - it.xs) / .4)) * 60);
+  text('Die Stunde der Erhörung', 540, 480, '700 54px "Cormorant Garamond"', '#F3D98F', a, 'rgba(243,217,143,.4)');
+  let y = para('Am Freitag gibt es eine Stunde, in der Allah jedes Bittgebet um Gutes erhört.', 565, '500 42px "Cormorant Garamond"', '#F5EFE3', d(.3), 52);
+  text('Ṣaḥīḥ al-Bukhārī 935', 540, y + 8, '600 30px "Cormorant Garamond"', '#E8C77A', d(.7));
+  // day arc
+  const bx = 540, by = 1060, R = 330, ga = d(1.2);
+  if (ga > 0) {
+    ctx.save(); ctx.globalAlpha = ga;
+    const sky = ctx.createLinearGradient(bx - R, 0, bx + R, 0); sky.addColorStop(0, 'rgba(90,140,170,.18)'); sky.addColorStop(.6, 'rgba(240,200,120,.15)'); sky.addColorStop(1, 'rgba(240,120,60,.3)');
+    ctx.fillStyle = sky; ctx.beginPath(); ctx.arc(bx, by, R, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(232,199,122,.45)'; ctx.lineWidth = 4; ctx.setLineDash([10, 12]); ctx.beginPath(); ctx.arc(bx, by, R, Math.PI, 0); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(232,199,122,.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(bx - R - 40, by); ctx.lineTo(bx + R + 40, by); ctx.stroke();
+    // whole day glows along with the sun
+    const sk0 = easeOut((t - it.xs - 1.2) / 2.0);
+    if (sk0 > 0) { ctx.save(); ctx.shadowColor = 'rgba(255,210,120,1)'; ctx.shadowBlur = 25; ctx.strokeStyle = '#F3D98F'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(bx, by, R, Math.PI, Math.PI + Math.PI * sk0); ctx.stroke(); ctx.restore(); }
+    // prayer marks
+    const P = [['Fajr', Math.PI], ['Ẓuhr', Math.PI * 1.5], ['ʿAṣr', Math.PI * 1.78], ['Maghrib', Math.PI * 2]];
+    P.forEach(([nm, an], k) => { const x = bx + Math.cos(an) * R, yy = by + Math.sin(an) * R;
+      ctx.fillStyle = '#E8C77A'; ctx.beginPath(); ctx.arc(x, yy, 9, 0, 6.283); ctx.fill();
+      const lx = bx + Math.cos(an) * (R - 62), ly = (k === 0 || k === 3) ? by + 40 : by + Math.sin(an) * (R - 62); const lx2 = (k === 0 || k === 3) ? x : lx;
+      text(nm, lx2, ly, '700 32px "Cormorant Garamond"', '#F5EFE3', ga); });
+    // sun travelling to sunset
+    const sk = easeOut((t - it.xs - 1.2) / 2.0), san = Math.PI + Math.PI * sk, sx = bx + Math.cos(san) * R, sy = by + Math.sin(san) * R;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; const sg = ctx.createRadialGradient(sx, sy, 4, sx, sy, 90); sg.addColorStop(0, 'rgba(255,220,140,.9)'); sg.addColorStop(1, 'rgba(255,160,60,0)');
+    ctx.fillStyle = sg; ctx.fillRect(sx - 90, sy - 90, 180, 180); ctx.restore();
+    ctx.fillStyle = sk > .8 ? '#ffb45a' : '#ffe39a'; ctx.beginPath(); ctx.arc(sx, sy, 26, 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
+  y = para('Welche Stunde genau? Das weiß nur Allah.', 1200, '700 46px "Cormorant Garamond"', '#F3D98F', d(3.0), 56, 'rgba(243,217,143,.35)');
+  y = para('Also nutze den ganzen Freitag für Bittgebete – für dich, deine Familie und die Ummah.', y + 50, '500 42px "Cormorant Garamond"', '#F5EFE3', d(3.7), 52);
+  ctx.restore();
+}
+
+// ---------- main ----------
+function drawScene(t) {
+  drawBg(t);
+  // top progress bar
+  ctx.fillStyle = 'rgba(232,199,122,.18)'; ctx.fillRect(0, 0, W, 8);
+  ctx.fillStyle = gold(0, 0, W, 0); ctx.fillRect(0, 0, W * clamp(t / DURATION), 8);
+  // header (hook)
+  const m = ease((t - .85) / .5);
+  text('S E E L E N P R O V I A N T', W / 2, 62, '600 26px "Cormorant Garamond"', 'rgba(232,199,122,.8)', 1);
+  const hp = backOut(t / .45);
+  ctx.save(); ctx.translate(W / 2, lerp(720, 185, m)); ctx.scale(lerp(1, 1, m) * Math.max(.01, hp), Math.max(.01, hp));
+  text('يَوْمُ الْجُمُعَةِ', 0, 0, `700 ${lerp(190, 104, m)}px Amiri`, '#F3D98F', 1, 'rgba(243,217,143,.7)'); ctx.restore();
+  text('Deine Freitags-Checkliste', W / 2, lerp(905, 310, m), `700 ${lerp(70, 56, m)}px "Cormorant Garamond"`, '#F5EFE3', clamp(t / .25));
+  text('5 Sunnah – wie viele schaffst du?', W / 2, lerp(985, 368, m), `italic 500 ${lerp(44, 36, m)}px "Cormorant Garamond"`, 'rgba(245,239,227,.8)', fadeIn(t, .15, .3));
+  hero(t);
+  rows(t);
+  exSalawat(t);
+  exDua(t);
+  // CTA
+  const ca = fadeIn(t, FIN + 1.0, .4);
+  if (ca > 0) {
+    const pulse = 1 + .04 * Math.sin((t - FIN) * 6);
+    ctx.save(); ctx.translate(540, 1760); ctx.scale(pulse, pulse); ctx.globalAlpha = ca;
+    ctx.fillStyle = gold(-300, 0, 300, 0); ctx.beginPath(); ctx.roundRect(-330, -48, 660, 96, 48); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.translate(540, 1760); ctx.scale(pulse, pulse); ctx.fillStyle = '#000'; ctx.font = EMO(42); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = ca; ctx.fillText('📌', -255, 2); ctx.restore();
+    text('Speichern für Freitag', 565, 1762, '700 46px "Cormorant Garamond"', '#0b2a1d', ca);
+    text('Schreib in die Kommentare: Wie viele hast du geschafft?', 540, 1852, 'italic 500 34px "Cormorant Garamond"', 'rgba(245,239,227,.85)', fadeIn(t, FIN + 1.6, .4));
+  }
+  const v = ctx.createRadialGradient(W / 2, H / 2, 500, W / 2, H / 2, 1200);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.45)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  const fo = fadeIn(t, DURATION - .45, .45); if (fo > 0) { ctx.fillStyle = `rgba(0,0,0,${fo})`; ctx.fillRect(0, 0, W, H); }
+}
+window.DURATION = DURATION;
+window.HITS = ITEMS.map(i => i.s).concat([ITEMS[3].xs, ITEMS[4].xs]);
+window.FORMS = [FIN];
+window.CHECKS = ITEMS.map(i => i.c);
+window.draw = t => { ctx.setTransform(4 / 3, 0, 0, 4 / 3, 0, 0); drawScene(t); };
+</script>
+</body></html>
