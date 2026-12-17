@@ -39,7 +39,7 @@ const SC = [["hook", 0], ["rewind", 3.0], ["lucavid", 3.8], ["viewers", 6.4], ["
 const CAPS = [
   [0.0, 1.5, ["412.083 Aufrufe.", "In einer Nacht."]],
   [1.5, 3.0, ["Und Luca hat das Video", "nicht mal selbst gemacht."]],
-  [3.9, 6.4, ["Das war Lucas Video."]],
+  [6.0, 6.4, ["Das war Lucas Video."]],
   [6.5, 7.4, ["41 Aufrufe."]],
   [7.4, 8.4, ["38 davon:", "seine Mutter."]],
   [8.6, 11.0, ["3:12 Uhr. Ein Kommentar.", "Seine Oma. 83."]],
@@ -193,7 +193,7 @@ function lucaVideo(t) {
     ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(x, y, pw, ph);
     ctx.fillStyle = "#fff"; ctx.font = F(34, 800); ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText("@pizzeria_luca", x + 40, y + ph - 210);
     ctx.font = F(32, 500); ctx.fillStyle = "rgba(255,255,255,.8)"; ctx.fillText("pizza", x + 40, y + ph - 160);
-    if (u > .35) { ctx.font = F(44, 800); ctx.textAlign = "center"; const sub = u < 1.1 ? "„Pizza.“" : u < 1.8 ? "„Pizza. Ist gut.“" : "„Pizza. Ist gut. Bitte kommen.“";
+    if (u > .35) { ctx.font = F(44, 800); ctx.textAlign = "center"; const sub = u < .99 ? "„Pizza.“" : u < 1.63 ? "„Pizza. Ist gut.“" : "„Pizza. Ist gut. Bitte kommen.“";
       ctx.lineWidth = 10; ctx.strokeStyle = "rgba(0,0,0,.8)"; ctx.strokeText(sub, 540, y + 900); ctx.fillStyle = "#fff"; ctx.fillText(sub, 540, y + 900); }
   });
 }

@@ -7,7 +7,8 @@ Teig für 40 Pizzen, 312 Menschen in der Schlange. 06:04 Uhr: Ein schwarzes Auto
 Ende: „Teil 3: Wer ist der Mann im Anzug?“
 - Keine Gesichter (Hände und Silhouetten), Kino-Look wie Teil 1, Soundeffekte nur aus Rauschen (`sfx.py`).
 
-Dateien: `video.html`, `sfx.py` → `sfx.wav`, `render.js`, `24-Stunden-Teil2-ohne-Stimme.mp4` (32 s)
+Dateien: `video.html`, `sfx.py` → `sfx.wav`, `align.py` (Stimmen → `voice_aligned.wav`, `timeline.js/json`), `render.js`, `24-Stunden-Teil2-ohne-Stimme.mp4`, **`24-Stunden-Teil2.mp4` (mit Stimmen, 50 s)**
+Stimmen: Helmut = Erzähler, Noergel = Nonna, Leon = Luca, Jonas = Mann im Anzug
 
 ## Sprechertexte (ElevenLabs)
 Helmut: Vierhundertzwölftausend Aufrufe. In einer Nacht. Und Luca hat das Video nicht mal selbst gemacht. / Das war Lucas Video. Einundvierzig Aufrufe. / Achtunddreißig davon: seine Mutter. / Um drei Uhr zwölf kommentiert jemand. Seine Oma. Dreiundachtzig. / Halb Deutschland hatte plötzlich Angst vor einer dreiundachtzigjährigen Frau. / Es gab nur ein Problem.
