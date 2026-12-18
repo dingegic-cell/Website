@@ -1,0 +1,87 @@
+"""Noise-only sound effects for "24 Stunden – Teil 3" (no sine waves, nothing tonal or instrument-like).
+Times are design times from video.html, warped by timeline.json if present."""
+import json, os, wave, numpy as np
+SR = 48000
+rng = np.random.default_rng(13)
+DESIGN_DUR = 38.5
+TL = json.load(open("timeline.json")) if os.path.exists("timeline.json") else {"total": DESIGN_DUR, "warp": [[0, 0], [DESIGN_DUR, DESIGN_DUR]]}
+DUR = TL["total"]
+def to_real(d):
+    w = TL["warp"]
+    for (r0, d0), (r1, d1) in zip(w, w[1:]):
+        if d <= d1: return r0 + (r1 - r0) * (d - d0) / (d1 - d0)
+    return w[-1][0]
+def env_exp(n, tau): return np.exp(-np.arange(n) / (tau * SR))
+def lowpass(x, cut):
+    cut = np.broadcast_to(np.asarray(cut, float), x.shape); a = np.exp(-2 * np.pi * cut / SR); y = np.empty_like(x); s = 0.0
+    for i in range(len(x)): s = (1 - a[i]) * x[i] + a[i] * s; y[i] = s
+    return y
+def highpass(x, cut): return x - lowpass(x, cut)
+def band(x, lo, hi): return highpass(lowpass(x, hi), lo)
+def norm(x): return x / (np.abs(x).max() + 1e-9)
+def noise(sec): return rng.standard_normal(int(sec * SR))
+def fades(x, f=.05):
+    n = int(f * SR); x = x.copy(); x[:n] *= np.linspace(0, 1, n); x[-n:] *= np.linspace(1, 0, n); return x
+def span(a, b): return to_real(b) - to_real(a)
+
+def hit(): n = int(1.2 * SR); return norm(lowpass(noise(1.2), 120)) * env_exp(n, .25) + norm(band(noise(1.2), 300, 3000)) * env_exp(n, .03) * .35
+def thump(): n = int(.3 * SR); return norm(lowpass(noise(.3), 110)) * env_exp(n, .06)
+def whoosh(dur=.4, up=False):
+    n = int(dur * SR); p = np.linspace(0, 1, n); e = np.sin(np.pi * p ** (.6 if up else 1.4)) ** 2
+    return norm(highpass(lowpass(noise(dur), 300 + 3500 * (p if up else np.sin(np.pi * p))), 120)) * e
+def latch(): # briefcase locks: two dry clacks
+    x = np.zeros(int(.25 * SR)); c = norm(band(noise(.03), 800, 6000)) * env_exp(int(.03 * SR), .004)
+    x[:len(c)] += c; i = int(.09 * SR); x[i:i + len(c)] += c * .9; return x
+def paper(dur): n = int(dur * SR); am = norm(lowpass(np.abs(rng.standard_normal(n)), 14)) ** 1.4; return norm(band(noise(dur), 900, 7000)) * am
+def wind(dur): n = int(dur * SR); return fades(norm(band(noise(dur), 60, 600)) * (.6 + .4 * norm(lowpass(rng.standard_normal(n), 1.5))), .3)
+def crowd(dur):
+    n = int(dur * SR); x = np.zeros(n)
+    for v in range(10):
+        lo = 250 + rng.random() * 300; am = np.clip(lowpass(rng.standard_normal(n), 4 + rng.random() * 4) * 3, 0, None)
+        x += norm(band(noise(dur), lo, lo + 900)) * am * (.5 + rng.random() * .5)
+    return fades(norm(x), .4)
+def shuffle(dur): # many feet stepping aside
+    n = int(dur * SR); g = (rng.random(n) > .9985) * rng.standard_normal(n) * 3; return fades(band(g, 200, 3000) + norm(band(noise(dur), 200, 1500)) * .1, .1)
+def step(): n = int(.15 * SR); return norm(lowpass(noise(.15), 400)) * env_exp(n, .02) + norm(band(noise(.15), 1500, 5000)) * env_exp(n, .004) * .3
+def tok(): n = int(.12 * SR); return norm(band(noise(.12), 300, 2500)) * env_exp(n, .012)   # rolling pin tapping a palm
+def slap(): n = int(.4 * SR); return norm(band(noise(.4), 150, 2500)) * env_exp(n, .025) + norm(lowpass(noise(.4), 120)) * env_exp(n, .08) * .8
+def crackle(dur, density=.9985):
+    n = int(dur * SR); g = (rng.random(n) > density) * rng.standard_normal(n) * 4
+    return fades(band(g, 700, 9000) + norm(lowpass(noise(dur), 300)) * .2, .1)
+def cloth(): n = int(.6 * SR); p = np.linspace(0, 1, n); return norm(band(noise(.6), 200, 3000)) * np.sin(np.pi * p) ** 2
+def flick(): n = int(.05 * SR); return norm(band(noise(.05), 1500, 7000)) * env_exp(n, .006)
+def neon_on(dur): # electric crackle bursts of a neon sign starting
+    n = int(dur * SR); gate = np.repeat(rng.random(n // 900 + 1) > .5, 900)[:n]
+    return fades(norm(band(noise(dur), 1500, 9000)) * gate * np.linspace(1, .3, n), .02)
+
+L = np.zeros(int(SR * DUR) + SR); R = np.zeros_like(L)
+def add(t, sig, gain=1.0, pan=0.0):
+    i = int(to_real(t) * SR); sig = sig[: max(0, len(L) - i)] * gain
+    L[i:i + len(sig)] += sig * np.sqrt((1 - pan) / 2) * 1.414; R[i:i + len(sig)] += sig * np.sqrt((1 + pan) / 2) * 1.414
+
+for c in [3.0, 8.0, 12.0, 22.0, 28.0, 32.0]: add(c - .05, whoosh(.3), .3)
+add(0.0, hit(), .8); add(0.0, crowd(span(0, 3.1)), .35); add(0.4, latch(), .8)
+add(3.0, wind(span(3.0, 12.0)), .35)                                     # the crowd goes silent
+add(3.0, paper(.5), .5)
+add(8.2, shuffle(span(8.2, 9.8)), .55)                                    # people step aside
+t = 9.4
+while t < 12.0: add(t, step(), .45); add(t + .25, tok(), .5); t += .55     # Nonna's steps + rolling pin taps
+for t in [12.3, 12.75, 13.2]: add(t, tok(), .6)
+add(14.6, paper(.5), .55); add(15.2, paper(.5), .55)                       # letter swap
+add(17.8, thump(), .5)
+add(20.0, cloth(), .4); add(20.0, thump(), .4)                              # pizza boxes
+add(22.0, cloth(), .7); add(22.0, whoosh(.5), .5)                           # jacket flies
+add(22.0, crackle(span(22.0, 28.0)), .3, .4)                                # oven
+t = 22.6
+while t < 28.0: add(t + .25, slap(), .35); add(t + .25, thump(), .3); t += 1 / 1.8
+for i in range(12): add(25.6 + i * .15, flick(), .3, (i % 2 - .5) * .4)
+add(27.4, thump(), .6)
+add(28.0, crackle(span(28.0, 32.0), .9996), .2)                             # candles
+add(32.6, neon_on(.8), .7); add(33.4, neon_on(.3), .4)
+add(35.5, hit(), 1.0); add(36.0, whoosh(.45), .4)
+
+mix = np.stack([L, R], 1)[: int(SR * DUR)]
+mix = mix / (np.abs(mix).max() + 1e-9) * .89
+with wave.open("sfx.wav", "wb") as w:
+    w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mix * 32767).astype("<i2").tobytes())
+print("sfx.wav", DUR, "s")

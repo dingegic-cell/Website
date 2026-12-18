@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>24hcut – 24 Stunden Teil 3</title>
+<style>
+  @font-face { font-family: "Outfit"; src: url("../assets/fonts/outfit-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Figtree"; src: url("../assets/fonts/figtree-latin-wght-normal.woff2") format("woff2"); font-weight: 300 900; }
+  @font-face { font-family: "Figtree"; src: url("../assets/fonts/figtree-latin-ext-wght-normal.woff2") format("woff2"); font-weight: 300 900; unicode-range: U+0100-024F; }
+  html, body { margin: 0; background: #000; }
+  canvas { display: block; width: 360px; height: 640px; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script src="timeline.js" onerror="void 0"></script>
+<script>
+/* "24 Stunden" part 3: the man in the suit is from the bank – until Nonna steps forward. Cliffhanger: Pizza Palast opens opposite.
+   No faces (hands and silhouettes only). All times are "design" times; timeline.js can warp them. */
+const W = 1080, H = 1920, DURATION = 38.5;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const eOut = p => 1 - Math.pow(1 - p, 3);
+const eIn = p => p * p * p;
+const eInOut = p => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+const eBack = p => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+const lerp = (a, b, p) => a + (b - a) * p;
+const rnd = s => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const F = (size, w = 800, fam = "Figtree") => `${w} ${size}px "${fam}", "Noto Color Emoji"`;
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+let RT = 0, FRAME = 0;
+const flick = (k = 0) => .82 + .18 * rnd(Math.floor(RT * 14) + k * 31);
+let QSTART = -10;
+
+/* ---------- script ---------- */
+const SC = [["hook", 0], ["envelope", 3.0], ["parting", 8.0], ["standoff", 12.0], ["knead", 22.0], ["night", 28.0], ["neon", 32.0], ["black", 35.5], ["end", 36.0]];
+const CAPS = [ // narrator (Helmut)
+  [0.0, 1.6, ["Der Mann im Anzug", "war von der Bank."]],
+  [1.6, 3.0, ["Und er hatte einen", "Umschlag dabei."]],
+  [3.1, 4.4, ["312 Menschen", "wurden still."]],
+  [8.1, 12.0, ["Dann teilte sich", "die Menge."]],
+  [17.8, 19.2, ["Es war NICHT von Anfang", "an so geplant."]],
+  [24.0, 28.0, ["Um halb sieben knetete", "die Bank Teig."]],
+  [32.4, 35.5, ["Doch auf der anderen", "Straßenseite ging gerade", "ein Licht an."]],
+];
+const DIALOG = [ // [from, to, who, text]
+  [4.4, 6.4, "anzug", "Herr Luca. Das muss ich Ihnen persönlich geben."],
+  [6.4, 8.0, "luca", "Ich weiß. Ich schließ ab."],
+  [12.2, 14.0, "nonna", "Junger Mann. Was steht in dem Brief?"],
+  [14.0, 15.6, "anzug", "Ich … äh …"],
+  [15.6, 17.8, "anzug", "… Kreditverlängerung. Zwölf Monate. War von Anfang an so geplant."],
+  [19.2, 22.0, "anzug", "Und … vier Pizzen zum Mitnehmen, bitte. Für meine Mutter. Sie hat das Video auch gesehen."],
+  [22.0, 24.0, "nonna", "Gut. Dann hilfst du kneten."],
+  [28.3, 30.0, "luca", "Nonna … wir haben's geschafft."],
+  [30.0, 32.0, "nonna", "Natürlich. Ich hab's ja gesagt."],
+];
+const WHO = { anzug: ["Mann im Anzug", "#c9ced8"], luca: ["Luca", "#6fa8ff"], nonna: ["Nonna", "#ff6fae"] };
+const SHAKES = [[0.05, 10], [11.6, 8], [22.1, 10], [32.6, 8], [35.5, 20]];
+function shake(t) { let dx = 0, dy = 0; for (const [s, a] of SHAKES) { const u = t - s; if (u < 0 || u > .5) continue; const k = a * Math.exp(-u * 8); dx += Math.sin(u * 83) * k; dy += Math.cos(u * 71) * k; } return [dx, dy]; }
+const sceneAt = t => { let k = 0; for (let i = 0; i < SC.length; i++) if (t >= SC[i][1]) k = i; return k; };
+
+/* ---------- drawing helpers ---------- */
+function person(x, feet, h, { col = "#0c0a09", rim = "rgba(255,170,90,.55)", side = 1, sway = 0 } = {}) { // seen from behind
+  ctx.save(); ctx.translate(x, feet); ctx.rotate(sway);
+  const draw = () => {
+    ctx.beginPath();
+    ctx.moveTo(-h * .07, 0); ctx.lineTo(-h * .085, -h * .46); ctx.lineTo(-h * .14, -h * .5);
+    ctx.quadraticCurveTo(-h * .15, -h * .8, -h * .05, -h * .82); ctx.lineTo(h * .05, -h * .82);
+    ctx.quadraticCurveTo(h * .15, -h * .8, h * .14, -h * .5); ctx.lineTo(h * .085, -h * .46); ctx.lineTo(h * .07, 0); ctx.closePath(); ctx.fill();
+    ctx.fillRect(-h * .03, -h * .87, h * .06, h * .07);
+    ctx.beginPath(); ctx.ellipse(0, -h * .92, h * .068, h * .078, 0, 0, 7); ctx.fill();
+  };
+  ctx.fillStyle = rim; ctx.save(); ctx.translate(side * 4, -2); draw(); ctx.restore();
+  ctx.fillStyle = col; draw();
+  ctx.restore();
+}
+function seated(x, y, s, t) { // man from behind at a table, head down
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = "rgba(255,160,80,.35)";
+  ctx.beginPath(); ctx.ellipse(4, -205, 52, 58, .25, 0, 7); ctx.fill();
+  ctx.fillStyle = "#0b0908";
+  ctx.beginPath(); ctx.moveTo(-120, 0); ctx.quadraticCurveTo(-130, -150, -60, -170); ctx.lineTo(60, -170); ctx.quadraticCurveTo(130, -150, 120, 0); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, -205 + Math.sin(t * 1.3) * 2, 50, 56, .25, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function glow(x, y, r, col, a) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col.replace("A", a)); g.addColorStop(1, col.replace("A", 0));
+  ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+}
+function bricks(x0, y0, x1, y1, base, line) {
+  ctx.fillStyle = base; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.strokeStyle = line; ctx.lineWidth = 3;
+  for (let y = y0, r = 0; y < y1; y += 46, r++) {
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+    for (let x = x0 + (r % 2 ? 0 : 55); x < x1; x += 110) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, Math.min(y + 46, y1)); ctx.stroke(); }
+  }
+}
+
+/* ---------- scenes ---------- */
+function storefront(t, morning) {
+  // sky
+  const sky = ctx.createLinearGradient(0, 0, 0, 900);
+  if (morning) { sky.addColorStop(0, "#2d4a78"); sky.addColorStop(.6, "#c9875c"); sky.addColorStop(1, "#f2b277"); }
+  else { sky.addColorStop(0, "#03050b"); sky.addColorStop(1, "#0d1424"); }
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 900);
+  if (!morning) for (let i = 0; i < 40; i++) { ctx.fillStyle = `rgba(255,255,255,${.2 + .5 * rnd(i + 3)})`; ctx.fillRect(rnd(i) * W, rnd(i + 9) * 650, 3, 3); }
+  // neighbouring houses
+  ctx.fillStyle = morning ? "#3a2f33" : "#07080c"; ctx.fillRect(0, 560, 70, 1000); ctx.fillRect(1010, 600, 70, 1000);
+  // facade
+  bricks(70, 640, 1010, 1480, morning ? "#5a3a2e" : "#1c1210", morning ? "rgba(0,0,0,.22)" : "rgba(0,0,0,.4)");
+  // sign
+  ctx.fillStyle = "#0d0b0a"; rr(170, 690, 740, 130, 14); ctx.fill();
+  ctx.save(); ctx.font = F(86, 900, "Outfit"); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const txt = "PIZZERIA LUCA";
+  if (morning) { ctx.fillStyle = "#e9c3a0"; ctx.fillText(txt, 540, 758); }
+  else {
+    const chars = [...txt]; let x = 540 - ctx.measureText(txt).width / 2;
+    for (let i = 0; i < chars.length; i++) {
+      const w = ctx.measureText(chars[i]).width, dead = i === 12 && rnd(Math.floor(RT * 9)) > .55;
+      ctx.shadowColor = "#ff5a2e"; ctx.shadowBlur = dead ? 0 : 30; ctx.fillStyle = dead ? "#3a1a12" : `rgba(255,${120 + 40 * flick(i)},90,1)`;
+      ctx.textAlign = "left"; ctx.fillText(chars[i], x, 758); x += w;
+    }
+  }
+  ctx.restore();
+  // awning
+  for (let i = 0; i < 12; i++) {
+    ctx.fillStyle = i % 2 ? (morning ? "#efe2d2" : "#3a3230") : (morning ? "#b4342c" : "#4a1210");
+    ctx.beginPath(); ctx.moveTo(120 + i * 70, 860); ctx.lineTo(190 + i * 70, 860); ctx.lineTo(195 + i * 70, 930); ctx.arc(160 + i * 70, 930, 35, 0, Math.PI); ctx.fill();
+  }
+  // window + door
+  const win = ctx.createLinearGradient(0, 960, 0, 1340);
+  if (morning) { win.addColorStop(0, "#ffd9a0"); win.addColorStop(1, "#d98c4a"); } else { win.addColorStop(0, "#2a1a0e"); win.addColorStop(1, "#120a05"); }
+  ctx.fillStyle = "#0a0807"; ctx.fillRect(120, 950, 520, 400); ctx.fillRect(690, 940, 260, 540);
+  ctx.fillStyle = win; ctx.fillRect(135, 965, 490, 370); ctx.fillRect(705, 955, 230, 260);
+  ctx.fillStyle = morning ? "rgba(60,30,15,.5)" : "rgba(0,0,0,.6)"; // tables inside
+  for (const x of [230, 420]) { ctx.fillRect(x - 70, 1240, 140, 14); ctx.fillRect(x - 6, 1254, 12, 80); }
+  if (!morning) { ctx.save(); ctx.globalAlpha = .9; ctx.fillStyle = "#e6d7c2"; rr(745, 1030, 150, 70, 8); ctx.fill();
+    ctx.fillStyle = "#7a1a12"; ctx.font = F(30, 800); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("GESCHLOSSEN", 820, 1066); ctx.restore(); }
+  else { ctx.fillStyle = "#fff2dd"; rr(745, 1030, 150, 70, 8); ctx.fill(); ctx.fillStyle = "#1f6b2e"; ctx.font = F(36, 800); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("GEÖFFNET", 820, 1066); }
+  // sidewalk
+  const sw = ctx.createLinearGradient(0, 1480, 0, H);
+  if (morning) { sw.addColorStop(0, "#6b5b56"); sw.addColorStop(1, "#3c3332"); } else { sw.addColorStop(0, "#15151a"); sw.addColorStop(1, "#060608"); }
+  ctx.fillStyle = sw; ctx.fillRect(0, 1480, W, H - 1480);
+  ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 4;
+  for (let i = -6; i < 12; i++) { ctx.beginPath(); ctx.moveTo(540 + i * 140, 1480); ctx.lineTo(540 + i * 420, H); ctx.stroke(); }
+  if (!morning) {
+    glow(380, 1150, 420, "rgba(255,140,60,A)", .18 * flick(2));
+    glow(540, 760, 520, "rgba(255,80,40,A)", .16 * flick(5));
+    ctx.fillStyle = "rgba(255,120,60,.08)"; ctx.fillRect(120, 1480, 520, 200);
+    person(820, 1520, 560, { rim: "rgba(255,120,70,.7)", sway: Math.sin(RT * .8) * .01 });
+  } else {
+    glow(540, 300, 900, "rgba(255,200,140,A)", .25);
+    // the queue: from the door, along the street towards the camera, out of frame
+    const Q = 16;
+    for (let i = Q - 1; i >= 0; i--) {
+      const p = i / (Q - 1), x = lerp(760, -60, p) + Math.sin(i * 2.3) * 40, feet = lerp(1520, 1990, p ** 1.4), h = lerp(430, 1050, p ** 1.4);
+      const appear = prog(t, QSTART + i * .03, QSTART + .3 + i * .03);
+      ctx.globalAlpha = appear; person(x, feet, h * (.92 + rnd(i) * .16), { col: "#120d0c", rim: "rgba(255,190,130,.75)", side: -1, sway: Math.sin(RT * 1.2 + i) * .012 }); ctx.globalAlpha = 1;
+    }
+    for (let i = 0; i < 4; i++) person(1040 - i * 40, 1505, 380, { col: "#1b1414", rim: "rgba(255,190,130,.5)" }); // round the corner
+  }
+}
+
+
+
+function inside(t, lapse) {
+  bricks(0, 0, W, 1250, "#1d130e", "rgba(0,0,0,.35)");
+  // wall clock
+  const cx = 800, cy = 720;
+  ctx.fillStyle = "#e9dfcf"; ctx.beginPath(); ctx.arc(cx, cy, 110, 0, 7); ctx.fill();
+  ctx.strokeStyle = "#2a1d14"; ctx.lineWidth = 14; ctx.stroke();
+  ctx.fillStyle = "#2a1d14"; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; ctx.fillRect(cx + Math.sin(a) * 88 - 3, cy - Math.cos(a) * 88 - 3, 6, 6); }
+  const sec = lapse ? (t - 14.6) * 40 : RT * .2, hA = sec * .08 + 1.2, mA = sec;
+  ctx.lineCap = "round"; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.sin(hA) * 55, cy - Math.cos(hA) * 55); ctx.stroke();
+  ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.sin(mA) * 85, cy - Math.cos(mA) * 85); ctx.stroke();
+  // framed picture
+  ctx.fillStyle = "#3a2618"; ctx.fillRect(160, 620, 300, 220); ctx.fillStyle = "#6b4a2e"; ctx.fillRect(180, 640, 260, 180);
+  ctx.fillStyle = "#c4783e"; ctx.beginPath(); ctx.arc(310, 735, 60, 0, 7); ctx.fill(); ctx.fillStyle = "#9b2c1d"; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(310 + Math.cos(i) * 32, 735 + Math.sin(i * 2) * 28, 10, 0, 7); ctx.fill(); }
+  // floor
+  const fl = ctx.createLinearGradient(0, 1250, 0, H); fl.addColorStop(0, "#2a1a12"); fl.addColorStop(1, "#0c0806");
+  ctx.fillStyle = fl; ctx.fillRect(0, 1250, W, H - 1250);
+  // hanging lamp (swinging)
+  const sw = Math.sin(RT * 1.1) * .06, lx = 540 + Math.sin(sw) * 520, ly = 600;
+  ctx.strokeStyle = "#0a0706"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(540, 0); ctx.lineTo(lx, ly - 40); ctx.stroke();
+  ctx.fillStyle = "#14100d"; ctx.beginPath(); ctx.moveTo(lx - 90, ly); ctx.lineTo(lx + 90, ly); ctx.lineTo(lx + 40, ly - 60); ctx.lineTo(lx - 40, ly - 60); ctx.fill();
+  const dim = lapse ? lerp(1, .45, prog(t, 14.6, 17.4)) : 1;
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  const cone = ctx.createLinearGradient(0, ly, 0, 1600); cone.addColorStop(0, `rgba(255,170,90,${.32 * dim})`); cone.addColorStop(1, "rgba(255,170,90,0)");
+  ctx.fillStyle = cone; ctx.beginPath(); ctx.moveTo(lx - 85, ly); ctx.lineTo(lx + 85, ly); ctx.lineTo(lx + 520, 1650); ctx.lineTo(lx - 520, 1650); ctx.fill();
+  ctx.restore();
+  // tables
+  const table = (x, y, s, candle) => {
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    ctx.fillStyle = "#0e0907"; ctx.fillRect(-12, 0, 24, 230); ctx.fillRect(-90, 220, 180, 16);
+    for (const cx2 of [-230, 230]) { ctx.fillRect(cx2 - 50, 40, 100, 14); ctx.fillRect(cx2 + (cx2 < 0 ? -50 : 40), -140, 12, 380); ctx.fillRect(cx2 - 44, 54, 10, 180); ctx.fillRect(cx2 + 34, 54, 10, 180); }
+    ctx.fillStyle = "#5a1a14"; ctx.beginPath(); ctx.ellipse(0, 0, 190, 40, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = "rgba(230,215,195,.35)"; for (let i = -3; i <= 3; i++) { ctx.fillRect(i * 50 - 12, -30, 24, 60); }
+    if (candle) { const f = flick(x); ctx.fillStyle = "#e9e0cc"; ctx.fillRect(-10, -70, 20, 50); ctx.fillStyle = `rgba(255,${180 * f},80,1)`; ctx.beginPath(); ctx.ellipse(0, -84, 8, 16 * f, 0, 0, 7); ctx.fill();
+      glow(0, -84, 260, "rgba(255,150,60,A)", .35 * f * dim); }
+    ctx.restore();
+  };
+  table(230, 1320, .75, true); table(840, 1360, .8, true); table(540, 1560, 1.1, true);
+  if (lapse) seated(540, 1560, 1.05, RT);
+  // dust in the light
+  for (let i = 0; i < 30; i++) { const x = (rnd(i) * W + RT * 12 * (rnd(i + 1) - .5)) % W, y = (rnd(i + 5) * 1200 + 500 + RT * 8) % 1700; ctx.fillStyle = `rgba(255,210,160,${.15 * rnd(i + 2)})`; ctx.fillRect(x, y, 4, 4); }
+}
+
+function hand(x, y, s, rot, flip, sleeve = "#2a2a3a") { // wrinkled hand seen from above, fingers pointing up
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(flip ? -s : s, s);
+  ctx.fillStyle = "#d2a681"; ctx.strokeStyle = "rgba(90,50,30,.45)"; ctx.lineWidth = 4;
+  ctx.fillRect(-70, 60, 140, 260); // wrist
+  ctx.fillStyle = "#e4b993"; rr(-95, -60, 190, 170, 60); ctx.fill();
+  const fingers = [[-72, -150, 34, 110], [-26, -175, 34, 130], [20, -168, 34, 124], [62, -140, 30, 100]];
+  for (const [fx, fy, fw, fh] of fingers) { rr(fx - fw / 2, fy, fw, fh + 40, fw / 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(fx - 10, fy + 40); ctx.lineTo(fx + 10, fy + 40); ctx.moveTo(fx - 10, fy + 75); ctx.lineTo(fx + 10, fy + 75); ctx.stroke(); }
+  ctx.save(); ctx.translate(-95, 30); ctx.rotate(-.7); rr(-20, -100, 40, 120, 20); ctx.fill(); ctx.restore();
+  ctx.beginPath(); ctx.moveTo(-60, 40); ctx.quadraticCurveTo(0, 60, 60, 30); ctx.moveTo(-50, 80); ctx.quadraticCurveTo(0, 95, 50, 75); ctx.stroke();
+  ctx.fillStyle = "#c9b25a"; rr(-36, -4, 34, 22, 8); ctx.fill(); // ring
+  ctx.fillStyle = sleeve; ctx.fillRect(-85, 230, 170, 110); // sleeve
+  ctx.restore();
+}
+
+function suit(x, feet, h, t) {
+  const sw = Math.sin((t - 26.5) * 9) * .02;
+  person(x, feet, h, { col: "#050507", rim: "rgba(255,200,150,.8)", side: -1, sway: sw });
+  ctx.save(); ctx.translate(x, feet); ctx.rotate(sw);
+  ctx.fillStyle = "#e9e6e0"; ctx.beginPath(); ctx.moveTo(-h * .03, -h * .8); ctx.lineTo(h * .03, -h * .8); ctx.lineTo(0, -h * .7); ctx.fill(); // collar
+  ctx.fillStyle = "#c9c4b8"; ctx.fillRect(-h * .09, -h * .5, h * .02, h * .25); // briefcase strap hint
+  ctx.fillStyle = "#151515"; rr(h * .1, -h * .42, h * .14, h * .11, 6); ctx.fill(); // briefcase
+  ctx.restore();
+}
+
+
+/* ---------- characters ---------- */
+function nonnaSil(x, feet, h, t, pinUp = 0) { // small old lady from the front, bun, shawl, rolling pin – no face
+  ctx.save(); ctx.translate(x, feet);
+  const rim = "rgba(255,190,140,.8)", col = "#0d0909";
+  const body = () => {
+    ctx.beginPath(); ctx.moveTo(-h * .2, 0); ctx.quadraticCurveTo(-h * .22, -h * .45, -h * .15, -h * .6); ctx.quadraticCurveTo(-h * .16, -h * .78, -h * .04, -h * .8);
+    ctx.lineTo(h * .04, -h * .8); ctx.quadraticCurveTo(h * .16, -h * .78, h * .15, -h * .6); ctx.quadraticCurveTo(h * .22, -h * .45, h * .2, 0); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, -h * .88, h * .075, h * .085, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -h * .98, h * .045, 0, 7); ctx.fill(); // bun
+  };
+  ctx.fillStyle = rim; ctx.save(); ctx.translate(4, -2); body(); ctx.restore();
+  ctx.fillStyle = col; body();
+  // rolling pin in the right hand, tapping into the left
+  const tap = Math.abs(Math.sin(RT * 4.2)) * .25, a = -.9 + tap - pinUp * .9;
+  ctx.save(); ctx.translate(h * .12, -h * .45); ctx.rotate(a);
+  ctx.fillStyle = "#8a5a2e"; rr(-h * .03, -h * .025, h * .3, h * .05, h * .025); ctx.fill();
+  ctx.fillStyle = "#5c3a1c"; rr(h * .27, -h * .012, h * .06, h * .024, 4); ctx.fill(); rr(-h * .06, -h * .012, h * .05, h * .024, 4); ctx.fill();
+  ctx.restore();
+  ctx.restore();
+}
+function briefcase(x, y, s, open) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = "#151313"; rr(-120, -80, 240, 160, 14); ctx.fill();
+  ctx.strokeStyle = "#3a3330"; ctx.lineWidth = 6; ctx.strokeRect(-120, -20, 240, 2);
+  ctx.fillStyle = "#c9a44a"; ctx.fillRect(-70, -28, 22, 16); ctx.fillRect(48, -28, 22, 16);
+  ctx.strokeStyle = "#151313"; ctx.lineWidth = 14; ctx.beginPath(); ctx.arc(0, -80, 36, Math.PI, 0); ctx.stroke();
+  ctx.restore();
+}
+function envelope(x, y, s, rot, red = "PERSÖNLICH", alt = false) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+  ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 40; ctx.shadowOffsetY = 18;
+  ctx.fillStyle = alt ? "#f2efe6" : "#e8dcc2"; ctx.fillRect(-300, -180, 600, 360); ctx.shadowColor = "transparent";
+  ctx.strokeStyle = "rgba(0,0,0,.12)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-300, -180); ctx.lineTo(0, 30); ctx.lineTo(300, -180); ctx.stroke();
+  ctx.fillStyle = "#2a2a30"; ctx.font = F(34, 600); ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.fillText("An: Pizzeria Luca", -150, 90); ctx.fillText("Inhaber", -150, 135);
+  ctx.save(); ctx.translate(150, -95); ctx.rotate(-.12); ctx.strokeStyle = alt ? "rgba(30,130,60,.9)" : "rgba(190,20,20,.9)"; ctx.lineWidth = 6; ctx.strokeRect(-140, -36, 280, 72);
+  ctx.fillStyle = ctx.strokeStyle; ctx.font = F(alt ? 30 : 40, 900, "Outfit"); ctx.textAlign = "center"; ctx.fillText(red, 0, 3); ctx.restore();
+  ctx.restore();
+}
+
+/* ---------- scenes ---------- */
+function hookScene(t) {
+  ctx.save(); ctx.translate(540, 960); ctx.scale(1.75, 1.75); ctx.translate(-700, -1280);
+  storefront(t, true); ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.fillRect(0, 0, W, H);
+  suit(700, 1515, 470, t);
+  ctx.restore();
+  // briefcase clicks open
+  const p = eBack(prog(t, .4, .7)); briefcase(560, 1500, lerp(.9, 1.1, p), true);
+}
+function envelopeScene(t) {
+  ctx.fillStyle = "#08080b"; ctx.fillRect(0, 0, W, H);
+  glow(540, 1000, 900, "rgba(255,190,130,A)", .22);
+  const u = t - 3.0, y = lerp(1150, 880, eOut(prog(u, 0, .6)));
+  envelope(540, y, 1.0 + u * .02, -.05 + Math.sin(RT * 1.3) * .01);
+  hand(250, y + 260, .9, .9, false, "#16161c"); // suit sleeve holding it
+  
+}
+function queueParting(t) {
+  storefront(t, true); ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(0, 0, W, H);
+  // people step aside: two walls of silhouettes from the camera to the door
+  const p = eInOut(prog(t, 8.2, 9.6));
+  ctx.fillStyle = "rgba(20,14,12,1)"; ctx.fillRect(0, 1480, W, 440);
+  for (let i = 9; i >= 0; i--) {
+    const d = i / 9, feet = lerp(1530, 2050, d ** 1.3), h = lerp(420, 1150, d ** 1.3), off = lerp(40, 330, d ** 1.2) * (.25 + .75 * p);
+    person(540 - off - 60 * d, feet, h, { col: "#120d0c", rim: "rgba(255,190,130,.7)", side: -1, sway: Math.sin(RT + i) * .01 });
+    person(540 + off + 60 * d, feet + 10, h * .97, { col: "#120d0c", rim: "rgba(255,190,130,.7)", side: 1, sway: Math.sin(RT * 1.1 + i) * .01 });
+  }
+  // Nonna walks forward through the gap
+  if (t > 9.3) { const q = eInOut(prog(t, 9.3, 12.0)); nonnaSil(540, lerp(1560, 1760, q), lerp(330, 560, q), t); }
+}
+function standoff(t) {
+  const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, "#3b4f78"); sky.addColorStop(.5, "#d08a58"); sky.addColorStop(1, "#f6be82");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  glow(540, 1100, 900, "rgba(255,220,170,A)", .45);
+  ctx.save(); ctx.globalAlpha = .55; ctx.translate(540, 1100); ctx.scale(.7, .7); ctx.translate(-540, -1300); storefront(t, true); ctx.restore();
+  ctx.fillStyle = "rgba(255,190,130,.12)"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#1a1312"; ctx.fillRect(0, 1650, W, 270);
+  // low angle: Nonna small left, the banker tall right
+  nonnaSil(300, 1700, 760, t, t > 12.2 && t < 13.9 ? .6 : 0);
+  const nerv = t > 14.0 && t < 17.8 ? Math.sin(RT * 30) * 3 : 0;
+  suit(790 + nerv, 1720, 1250, t);
+  // letter swap
+  if (t > 14.6 && t < 17.0) {
+    const out = prog(t, 14.6, 15.2), back = prog(t, 15.2, 15.6);
+    if (out < 1) envelope(760, lerp(1180, 1500, eIn(out)), .38, .2);
+    else envelope(780, lerp(1500, 1150, eOut(back)), .38, -.1, "VERLÄNGERUNG", true);
+  }
+  if (t > 14.0 && t < 17.8) { // sweat
+    for (let i = 0; i < 3; i++) { const p = ((RT * .9 + i / 3) % 1); ctx.fillStyle = `rgba(200,230,255,${.8 * (1 - p)})`; ctx.beginPath(); ctx.ellipse(880 + i * 25, 560 + p * 140, 9, 14, 0, 0, 7); ctx.fill(); }
+  }
+  if (t > 19.2) { // four pizza boxes appear in his arms
+    const p = eBack(prog(t, 20.0, 20.3)); ctx.save(); ctx.translate(820, 1150); ctx.scale(p, p);
+    for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? "#d9c3a0" : "#cdb48c"; ctx.fillRect(-170, -i * 46, 340, 40); ctx.fillStyle = "#9b2c1d"; ctx.font = F(22, 900, "Outfit"); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("PIZZERIA LUCA", 0, -i * 46 + 20); }
+    ctx.restore();
+  }
+}
+function kneadScene(t) {
+  bricks(0, 0, W, 1100, "#160d09", "rgba(0,0,0,.45)");
+  glow(930, 600, 520, "rgba(255,110,30,A)", .55 * flick(3));
+  const tg = ctx.createLinearGradient(0, 1000, 0, H); tg.addColorStop(0, "#3b2618"); tg.addColorStop(1, "#1c110a");
+  ctx.fillStyle = tg; ctx.beginPath(); ctx.moveTo(-100, 1000); ctx.lineTo(1180, 1000); ctx.lineTo(1500, H); ctx.lineTo(-420, H); ctx.fill();
+  // rows of dough balls (assembly line)
+  for (let r = 0; r < 2; r++) for (let i = 0; i < 6; i++) { const x = 140 + i * 160, y = 1080 + r * 90; ctx.fillStyle = "#e7d6b3"; ctx.beginPath(); ctx.ellipse(x, y, 60, 32, 0, 0, 7); ctx.fill(); }
+  const knead = Math.abs(Math.sin((t - 22.6) * Math.PI * 1.8));
+  ctx.save(); ctx.translate(540, 1380); ctx.scale(1 + knead * .12, 1 - knead * .1);
+  const dg = ctx.createRadialGradient(-60, -50, 20, 0, 0, 260); dg.addColorStop(0, "#fbf1dc"); dg.addColorStop(1, "#d7c29a");
+  ctx.fillStyle = dg; ctx.beginPath(); ctx.ellipse(0, 0, 240, 150, 0, 0, 7); ctx.fill(); ctx.restore();
+  if (t > 22.6) { const press = knead * 50;
+    hand(380 + press * .4, 1390 + press, 1.0, .5, false, "#f2f0ea"); hand(700 - press * .4, 1390 + press, 1.0, -.5, true, "#f2f0ea");
+    ctx.fillStyle = "#1d2a5a"; ctx.save(); ctx.translate(560, 1420 + press); ctx.rotate(.1); ctx.fillRect(-10, 0, 26, 200); ctx.restore(); // tie dangling
+  }
+  // jacket flies through the frame
+  if (t > 22.0 && t < 22.7) { const p = prog(t, 22.0, 22.7); ctx.save(); ctx.translate(lerp(-300, 1400, p), lerp(900, 500, p)); ctx.rotate(p * 4);
+    ctx.fillStyle = "#0b0b0f"; ctx.beginPath(); ctx.moveTo(-180, -150); ctx.lineTo(180, -150); ctx.lineTo(240, 200); ctx.lineTo(-240, 200); ctx.fill(); ctx.restore(); }
+  // pizza counter
+  if (t > 25.4) {
+    const p = eBack(prog(t, 25.4, 25.7)), n = Math.round(lerp(40, 312, eInOut(prog(t, 25.6, 27.4))));
+    ctx.save(); ctx.translate(540, 760); ctx.scale(p, p);
+    ctx.fillStyle = "rgba(10,10,12,.85)"; rr(-380, -90, 760, 180, 34); ctx.fill(); ctx.strokeStyle = n >= 312 ? "#4cd964" : "#ffd84a"; ctx.lineWidth = 5; ctx.stroke();
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.font = F(36, 700); ctx.fillText("Gebackene Pizzen", 0, -40);
+    ctx.fillStyle = n >= 312 ? "#4cd964" : "#ffd84a"; ctx.font = F(78, 900, "Outfit"); ctx.fillText(n + (n >= 312 ? " ✓" : ""), 0, 32);
+    ctx.restore();
+  }
+}
+function nightScene(t) {
+  inside(t, false);
+  seated(420, 1560, 1.0, RT); // Luca
+  ctx.save(); ctx.translate(700, 1560); ctx.scale(.78, .78); ctx.fillStyle = "rgba(255,160,80,.35)"; ctx.beginPath(); ctx.ellipse(4, -205, 52, 58, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#0b0908"; ctx.beginPath(); ctx.moveTo(-120, 0); ctx.quadraticCurveTo(-130, -150, -60, -170); ctx.lineTo(60, -170); ctx.quadraticCurveTo(130, -150, 120, 0); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, -205, 50, 56, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(0, -262, 26, 0, 7); ctx.fill(); ctx.restore(); // Nonna with bun
+}
+function neonScene(t) {
+  // the street opposite, seen through the window
+  ctx.fillStyle = "#03040a"; ctx.fillRect(0, 0, W, H);
+  bricks(80, 300, 1000, 1300, "#0e0d14", "rgba(0,0,0,.5)");
+  const on = t > 32.6, f = on ? (t < 33.4 ? (rnd(Math.floor(RT * 18)) > .45 ? 1 : .1) : flick(9) * .2 + .8) : 0;
+  ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  if (on) { glow(540, 720, 700, "rgba(255,40,180,A)", .35 * f); glow(540, 900, 600, "rgba(255,220,0,A)", .2 * f); }
+  ctx.font = F(130, 900, "Outfit"); ctx.shadowColor = "#ff2fb4"; ctx.shadowBlur = on ? 50 * f : 0;
+  ctx.fillStyle = on ? `rgba(255,${80 + 60 * f},210,${.3 + .7 * f})` : "#1a1420"; ctx.fillText("PIZZA PALAST", 540, 720);
+  ctx.font = F(56, 900, "Outfit"); ctx.shadowColor = "#3dff8a"; ctx.fillStyle = on ? `rgba(80,255,150,${.3 + .7 * f})` : "#141a16"; ctx.fillText("GROSSE ERÖFFNUNG MORGEN", 540, 860);
+  ctx.font = F(118, 900, "Outfit"); ctx.shadowColor = "#ffd400"; ctx.fillStyle = on ? `rgba(255,220,0,${.3 + .7 * f})` : "#1a1808"; ctx.fillText("JEDE PIZZA 1 €", 540, 1040);
+  ctx.restore();
+  // window frame (we are inside Pizzeria Luca)
+  ctx.fillStyle = "#0a0706"; ctx.fillRect(0, 0, W, 180); ctx.fillRect(0, 1330, W, 600); ctx.fillRect(0, 0, 50, H); ctx.fillRect(W - 50, 0, 50, H);
+  ctx.fillStyle = "rgba(255,120,60,.10)"; ctx.font = F(70, 900, "Outfit"); ctx.textAlign = "center"; ctx.fillText("ACCUL AIREZZIP", 540, 1280); // mirrored window lettering
+  if (on) { ctx.fillStyle = `rgba(255,60,190,${.12 * f})`; ctx.fillRect(0, 1330, W, 600); }
+  // Luca and Nonna from behind, looking out
+  person(330, 2150, 980, { col: "#070506", rim: on ? `rgba(255,90,200,${.8 * f})` : "rgba(255,150,90,.3)" });
+  ctx.save(); ctx.translate(0, 0); nonnaSil(760, 2080, 700, t); ctx.restore();
+}
+
+/* ---------- text ---------- */
+function captions(t) {
+  for (const [a, b, lines] of CAPS) {
+    if (t < a || t >= b) continue;
+    const p = eOut(prog(t, a, a + .25)), q = 1 - prog(t, b - .12, b);
+    ctx.save(); ctx.globalAlpha = Math.min(p, q); ctx.translate(0, (1 - p) * 20);
+    ctx.font = F(68, 900); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    lines.forEach((l, i) => { const y = 430 + i * 82; ctx.lineWidth = 14; ctx.strokeStyle = "rgba(0,0,0,.8)"; ctx.lineJoin = "round"; ctx.strokeText(l, 540, y); ctx.fillStyle = "#fff"; ctx.fillText(l, 540, y); });
+    ctx.restore();
+  }
+}
+function dialog(t) {
+  for (const [a, b, who, txt] of DIALOG) {
+    if (t < a || t >= b) continue;
+    const p = eOut(prog(t, a, a + .2)), q = 1 - prog(t, b - .1, b), [name, col] = WHO[who];
+    ctx.save(); ctx.globalAlpha = Math.min(p, q); ctx.font = F(58, 900); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const words = ("„" + txt + "“").split(" "), lines = []; let cur = "";
+    for (const w of words) { const tt = cur ? cur + " " + w : w; if (ctx.measureText(tt).width > 900 && cur) { lines.push(cur); cur = w; } else cur = tt; }
+    lines.push(cur);
+    const y0 = 1380 - (lines.length - 1) * 36;
+    ctx.font = F(34, 900); const nw = ctx.measureText(name).width + 44;
+    ctx.fillStyle = col; rr(540 - nw / 2, y0 - 110, nw, 56, 28); ctx.fill(); ctx.fillStyle = "#111"; ctx.fillText(name, 540, y0 - 81);
+    ctx.font = F(58, 900);
+    lines.forEach((l, i) => { const y = y0 + i * 72; ctx.lineWidth = 14; ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.lineJoin = "round"; ctx.strokeText(l, 540, y); ctx.fillStyle = "#fff"; ctx.fillText(l, 540, y); });
+    ctx.restore();
+  }
+}
+function endCard(t) {
+  if (t < 36.0) return;
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.globalAlpha = eOut(prog(t, 36.1, 36.5)); ctx.fillStyle = "#fff"; ctx.font = F(86, 900);
+  ctx.fillText("Teil 4:", 540, 830); ctx.fillStyle = "#ff3b30"; ctx.fillText("Der Pizzakrieg", 540, 940); ctx.fillText("beginnt.", 540, 1040);
+  ctx.globalAlpha = prog(t, 36.8, 37.2); ctx.fillStyle = "#ffb02e"; ctx.font = F(48, 800); ctx.fillText("Folgen, um es nicht zu verpassen", 540, 1200);
+  ctx.globalAlpha = prog(t, 37.3, 37.7); ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.font = F(40, 700); ctx.fillText("@24hcut", 540, 1310);
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- main ---------- */
+const WARP = (window.TIMELINE && window.TIMELINE.warp) || [[0, 0], [DURATION, DURATION]];
+const REAL_DURATION = (window.TIMELINE && window.TIMELINE.total) || DURATION;
+window.REAL_DURATION = REAL_DURATION;
+function toDesign(r) { for (let i = 1; i < WARP.length; i++) { const [r0, d0] = WARP[i - 1], [r1, d1] = WARP[i]; if (r <= r1) return d0 + (d1 - d0) * clamp((r - r0) / (r1 - r0)); } return DURATION; }
+let grain;
+function drawScene(name, t) {
+  if (name === "hook") hookScene(t);
+  else if (name === "envelope") envelopeScene(t);
+  else if (name === "parting") queueParting(t);
+  else if (name === "standoff") standoff(t);
+  else if (name === "knead") kneadScene(t);
+  else if (name === "night") nightScene(t);
+  else if (name === "neon") neonScene(t);
+  else { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); }
+}
+window.render = function (realT) {
+  const t = toDesign(realT); RT = realT; FRAME = Math.round(realT * 30);
+  const k = sceneAt(t), [name, s0] = SC[k], u = t - s0;
+  ctx.save(); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+  const z = 1.02 + u * .01, [sx, sy] = shake(t);
+  ctx.save(); ctx.translate(540 + Math.sin(RT * .7) * 6 + sx, 960 + Math.cos(RT * .6) * 6 + sy); ctx.scale(z, z); ctx.translate(-540, -960);
+  drawScene(name, t);
+  ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = "soft-light"; const gr = ctx.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, "rgba(40,90,140,.5)"); gr.addColorStop(1, "rgba(255,140,60,.35)"); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); ctx.restore();
+  const v = ctx.createRadialGradient(540, 960, 450, 540, 960, 1300); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.75)");
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  if (k > 0 && u < .12) { ctx.fillStyle = `rgba(0,0,0,${1 - u / .12})`; ctx.fillRect(0, 0, W, H); }
+  captions(t); dialog(t);
+  endCard(t);
+  ctx.restore();
+  const ox = Math.floor(rnd(FRAME) * 256), oy = Math.floor(rnd(FRAME + 7) * 256);
+  ctx.save(); ctx.translate(-ox, -oy); ctx.fillStyle = ctx.createPattern(grain, "repeat"); ctx.fillRect(ox, oy, W, H); ctx.restore();
+  const a = prog(realT, REAL_DURATION - .35, REAL_DURATION);
+  if (a > 0) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, W, H); }
+};
+window.ready = (async () => {
+  await Promise.all([
+    document.fonts.load('800 50px "Outfit"'), document.fonts.load('900 50px "Outfit"'),
+    document.fonts.load('500 50px "Figtree"'), document.fonts.load('700 50px "Figtree"'), document.fonts.load('900 50px "Figtree"'),
+  ]);
+  await document.fonts.ready;
+  grain = document.createElement("canvas"); grain.width = grain.height = 256;
+  const g = grain.getContext("2d"), id = g.createImageData(256, 256);
+  for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 22; }
+  g.putImageData(id, 0, 0);
+  render(0); return true;
+})();
+if (!navigator.webdriver) { window.ready.then(() => { const s = performance.now(); (function loop() { render(((performance.now() - s) / 1000) % REAL_DURATION); requestAnimationFrame(loop); })(); }); }
+</script>
+</body>
+</html>
