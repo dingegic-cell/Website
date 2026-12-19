@@ -1,6 +1,6 @@
 import json, wave, numpy as np
 SR = 48000
-DUR = 30.5
+DUR = 38.8
 rng = np.random.default_rng(42)
 mix = np.zeros((int(SR * DUR), 2))
 
@@ -78,6 +78,13 @@ def heart():
     s = np.zeros(int(SR * 0.08)); s[:len(a)] += a; s[:len(b)] += b * 0.4
     return s / np.max(np.abs(s))
 
+def coin():
+    n = int(SR * 0.35); t = np.arange(n) / SR
+    s = sum(a * np.sin(2 * np.pi * f * t + rng.random() * 6) * np.exp(-t * d) for f, a, d in
+            [(2950, 1, 14), (4170, .7, 18), (5630, .5, 22), (7380, .35, 28), (1730, .4, 30)])
+    s = s + hp(rng.standard_normal(n), 4000) * env(n, 0, 0.004) * 0.8
+    return s / np.max(np.abs(s))
+
 T = json.load(open('times.json'))
 
 # Szene 1
@@ -119,12 +126,27 @@ add(21.6, whoosh(0.4, 800, 3500), 0.3, -0.3)
 add(22.0, whoosh(0.4, 800, 3500), 0.3, 0.3)
 add(23.2, heart(), 0.55, -0.2)
 add(24.4, heart(), 0.55, 0.2)
-# Szene 7
+# Szene 7: Mi Fr So
 add(26.85, paper(), 0.3)
-add(27.0, whoosh(0.6, 300, 2500), 0.4)
+add(27.0, whoosh(0.5, 400, 2500), 0.35)
 add(27.55, marker(0.35), 0.2)
-add(27.65, pop(), 0.45)
-add(28.6, stamp(True), 0.9)
+for i in range(3):
+    add(27.6 + i * 0.5, stamp(False), 0.6, (-0.4, 0, 0.4)[i])
+add(29.3, marker(0.3), 0.25, 0.4)
+add(29.7, stamp(True), 0.8, 0.3)
+# Szene 8: Steuern
+add(30.85, paper(), 0.3)
+add(31.0, whoosh(0.5, 400, 2500), 0.35)
+add(31.55, marker(0.35), 0.2)
+add(32.0, stamp(True), 0.95)
+for i, t in enumerate(T['coins']):
+    add(t, coin(), 0.35 + 0.1 * rng.random(), rng.uniform(-0.6, 0.6))
+# Szene 9: Folgen
+add(34.85, paper(), 0.3)
+add(35.0, whoosh(0.6, 300, 2500), 0.4)
+add(35.55, marker(0.35), 0.2)
+add(35.65, pop(), 0.45)
+add(36.6, stamp(True), 0.9)
 
 # leiser Raumton (Papier/Zimmer), damit es nicht "tot" klingt
 room = lp(rng.standard_normal(len(mix)), 300) * 0.004
