@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="fonts.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--paper:#F3EEE3;--red:#E0312B;--ink:#17171B;--yel:#FFD23F}
+body{width:540px;height:960px;overflow:hidden;background:var(--paper);color:var(--ink);font-family:Inter,sans-serif;position:relative}
+#grain{position:absolute;inset:-40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E");z-index:50;pointer-events:none}
+#vign{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 60%,rgba(60,40,10,.10) 100%);z-index:49}
+.abs{position:absolute}
+.tw{font-family:'Special Elite',monospace;letter-spacing:1px}
+.top{top:56px;left:0;right:0;text-align:center;font-size:15px;z-index:20}
+.top>span{border:2px solid var(--ink);padding:6px 12px;background:var(--paper)}
+.logo{font-family:'Archivo Black'}.logo .a{color:var(--red)}
+.title{left:16px;right:16px;top:112px;font-family:'Archivo Black';text-transform:uppercase;line-height:.98;text-align:center;font-size:46px;opacity:0;z-index:10}
+.hl{position:relative;display:inline-block;z-index:1}
+.hl:after{content:"";position:absolute;left:-8px;right:-8px;top:40%;bottom:-6%;background:var(--yel);z-index:-1;transform-origin:left center;transform:rotate(-2deg) scaleX(var(--w,0));border-radius:3px}
+.map{transform-origin:center center}
+.lab{font-family:'Archivo Black';font-size:16px;padding:6px 12px;color:#fff;border-radius:4px;opacity:0;white-space:nowrap}
+.stamp{font-family:'Archivo Black';color:#C7261F;border:5px solid #C7261F;padding:6px 14px;border-radius:8px;background:var(--paper);opacity:0;white-space:nowrap;text-align:center}
+.ballot{left:40px;right:40px;top:380px;background:#fff;border:3px solid var(--ink);box-shadow:8px 8px 0 var(--ink);padding:22px 22px 26px;opacity:0}
+.bt{font-size:13px;text-align:center;border-bottom:2px dashed #999;padding-bottom:10px;margin-bottom:12px}
+.cols{display:flex;gap:16px}.col{flex:1;text-align:center}
+.opt{display:flex;align-items:center;gap:12px;font-family:'Archivo Black';font-size:26px;margin-top:16px;justify-content:center}
+.box{width:40px;height:40px;border:3px solid var(--ink);border-radius:50%;position:relative}
+.box svg{position:absolute;left:-6px;top:-8px}
+.lab2{font-family:'Archivo Black';font-size:14px;padding:5px 10px;color:#fff;border-radius:4px;display:inline-block}
+.cm{left:34px;right:34px;background:#fff;border:3px solid var(--ink);box-shadow:6px 6px 0 var(--ink);padding:14px 16px;display:flex;align-items:center;gap:12px;opacity:0}
+.cm .av{width:40px;height:40px;border-radius:50%;flex:none}
+.cm .tx{flex:1}.cm .tx b{display:block;font-size:13px;color:#777;font-weight:500}.cm .tx p{font-weight:800;font-size:18px}
+.cm .hr{font-size:30px;text-align:center;width:54px}
+.cm .hr small{display:block;font-size:12px;font-weight:800}
+.fol{left:50%;top:640px;width:230px;margin-left:-115px;background:var(--red);color:#fff;font-family:'Archivo Black';font-size:26px;text-align:center;padding:14px 0;border-radius:12px;border:3px solid var(--ink);box-shadow:6px 6px 0 var(--ink);opacity:0}
+</style></head><body>
+<div id="vign"></div><div id="grain"></div>
+<div class="abs top tw"><span>AMTLICHE MITTEILUNG · <b class="logo"><span class="a">ZWEI</span>LAND</b> · FOLGE 1</span></div>
+
+<div class="abs title" id="t1" style="font-size:40px">Ab morgen gibt es<br>Deutschland<br><span class="hl" style="font-size:72px">zweimal</span></div>
+<div class="abs title" id="t2">Ein linkes.<br>Ein <span class="hl">konservatives.</span></div>
+<div class="abs title" id="t3">Folgen =<br><span class="hl">Bürger werden</span></div>
+<div class="abs title" id="t4">Keine Politiker.<br><span class="hl">Nur ihr.</span></div>
+<div class="abs title" id="t5">Das <span class="hl">Schicksalsrad</span><br>entscheidet</div>
+<div class="abs title" id="t6" style="font-size:40px">Like dein Land<br>in den <span class="hl">Kommentaren</span></div>
+<div class="abs title" id="t7">Folgen + Liken<br>= <span class="hl">Bürger</span></div>
+
+<svg class="abs map" id="mapL" viewBox="0 0 740 1000"><path id="pL" fill="#17171B"/></svg>
+<svg class="abs map" id="mapR" viewBox="0 0 740 1000"><path id="pR" fill="#17171B"/></svg>
+<div class="abs" id="eq" style="font-family:'Archivo Black';font-size:44px;opacity:0;left:255px">=</div>
+<div class="abs stamp" id="st1" style="font-size:28px;left:90px;top:520px;width:360px">AMTLICHE<br>MITTEILUNG</div>
+<div class="abs lab" id="labL" style="background:var(--red)">LINKSLAND</div>
+<div class="abs lab" id="labR" style="background:var(--ink)">RECHTSLAND</div>
+<div id="people"></div>
+
+<div class="abs ballot" id="ballot"><div class="bt tw">STIMMZETTEL · GESETZ #1 · LIKE = STIMME</div>
+<div class="cols">
+<div class="col"><span class="lab2" style="background:var(--red)">LINKSLAND</span><div class="opt"><div class="box" id="bx1"></div>JA</div><div class="opt"><div class="box"></div>NEIN</div></div>
+<div class="col"><span class="lab2" style="background:var(--ink)">RECHTSLAND</span><div class="opt"><div class="box"></div>JA</div><div class="opt"><div class="box" id="bx2"></div>NEIN</div></div>
+</div></div>
+
+<div class="abs" id="wheelWrap" style="left:60px;top:300px;width:420px;height:420px;opacity:0">
+<div id="ptr" class="abs" style="left:190px;top:-20px;width:0;height:0;border-left:20px solid transparent;border-right:20px solid transparent;border-top:44px solid #17171B;z-index:3"></div>
+<div id="wheel" class="abs" style="left:0;top:0;width:420px;height:420px"></div>
+</div>
+<div class="abs stamp" id="st2" style="font-size:60px;left:150px;top:440px;width:240px">???</div>
+
+<div class="abs" id="arrow" style="left:243px;top:330px;font-size:64px;opacity:0;font-family:'Archivo Black'">↓</div>
+<div class="abs cm" id="c1" style="top:500px"><div class="av" style="background:var(--red)"></div><div class="tx"><b>zweiland · Ersteller</b><p>🔴 LINKSLAND – like, wenn du hier leben willst</p></div><div class="hr" id="h1">♡</div></div>
+<div class="abs cm" id="c2" style="top:630px"><div class="av" style="background:var(--ink)"></div><div class="tx"><b>zweiland · Ersteller</b><p>⚫ RECHTSLAND – like, wenn du hier leben willst</p></div><div class="hr" id="h2">♡</div></div>
+
+<div class="abs fol" id="fol">+ FOLGEN</div>
+<div class="abs stamp" id="st3" style="font-size:40px;left:110px;top:760px;width:320px"><span style="color:#E0312B">ZWEI</span><span style="color:#17171B">LAND</span></div>
+
+<script>
+const D=DPATH;
+document.getElementById('pL').setAttribute('d',D);document.getElementById('pR').setAttribute('d',D);
+const $=id=>document.getElementById(id);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const seg=(t,a,b)=>cl((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3);
+const eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const eb=x=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const lerp=(a,b,p)=>a+(b-a)*p;
+function mix(c1,c2,p){const h=c=>[1,3,5].map(i=>parseInt(c.substr(i,2),16));const a=h(c1),b=h(c2);return 'rgb('+a.map((v,i)=>Math.round(lerp(v,b[i],p))).join(',')+')'}
+
+// wheel
+(function(){const segs=[["VOLLTREFFER",10,"#2E9E5B"],["ERFOLG",25,"#8CCB6B"],["NICHTS PASSIERT",30,"#E9E2D0"],["NEBENWIRKUNG",25,"#F2A33A"],["DESASTER",10,"#C7261F"]];
+const R=200,cx=210,cy=210;let a=-90-18,s='<svg width="420" height="420" viewBox="0 0 420 420">';
+for(const [n,p,c] of segs){const sw=p*3.6,a1=a*Math.PI/180,a2=(a+sw)*Math.PI/180;
+s+=`<path d="M${cx},${cy}L${cx+R*Math.cos(a1)},${cy+R*Math.sin(a1)}A${R},${R} 0 ${sw>180?1:0} 1 ${cx+R*Math.cos(a2)},${cy+R*Math.sin(a2)}Z" fill="${c}" stroke="#17171B" stroke-width="4"/>`;
+const m=a+sw/2,tx=cx+R*.6*Math.cos(m*Math.PI/180),ty=cy+R*.6*Math.sin(m*Math.PI/180),rot=(((m%360)+360)%360>90&&((m%360)+360)%360<270)?m+180:m;
+s+=`<text x="${tx}" y="${ty}" font-family="Archivo Black" font-size="${p<=10?13:14}" text-anchor="middle" dominant-baseline="middle" fill="${(c=='#2E9E5B'||c=='#C7261F')?'#fff':'#17171B'}" transform="rotate(${rot} ${tx} ${ty})">${n}</text>`;a+=sw;}
+for(let i=0;i<10;i++){const q=i*36*Math.PI/180;s+=`<circle cx="${cx+(R-8)*Math.cos(q)}" cy="${cy+(R-8)*Math.sin(q)}" r="4" fill="#17171B"/>`}
+s+=`<circle cx="${cx}" cy="${cy}" r="26" fill="#17171B"/><circle cx="${cx}" cy="${cy}" r="10" fill="#FFD23F"/></svg>`;$('wheel').innerHTML=s})();
+
+// people
+const PEOPLE=[];let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+for(let i=0;i<36;i++){const side=i%2;const el=document.createElement('div');el.className='abs';
+el.innerHTML=`<svg width="22" height="38" viewBox="0 0 22 38"><circle cx="11" cy="7" r="6.5" fill="${side?'#F3EEE3':'#F3EEE3'}" stroke="#17171B" stroke-width="2.5"/><rect x="4" y="15" width="14" height="22" rx="7" fill="#F3EEE3" stroke="#17171B" stroke-width="2.5"/></svg>`;
+document.getElementById('people').appendChild(el);
+PEOPLE.push({el,side,x:(side?310:50)+rnd()*170,y:440+rnd()*190,t:6.3+(i/36)*3.0+rnd()*0.15});}
+window.PEOPLE_T=PEOPLE.map(p=>p.t);
+
+const WHEEL_A=17.4,WHEEL_B=20.2,WHEEL_TOT=3*360+200;
+window.wheelRot=t=>WHEEL_TOT*eo(seg(t,WHEEL_A,WHEEL_B));
+
+function title(id,a,b,t){const el=$(id);const pin=seg(t,a,a+.3),pout=seg(t,b-.2,b);
+const o=t<a||t>b?0:Math.min(pin,1-pout);el.style.opacity=o;
+el.style.transform=`translateY(${(1-eb(pin))*30-pout*20}px) scale(${0.92+0.08*eo(pin)})`;
+el.querySelectorAll('.hl').forEach(h=>h.style.setProperty('--w',eo(seg(t,a+.5,a+.9))));}
+
+function stamp(el,t0,t,rot,keep=99){const p=seg(t,t0,t0+.18);const vis=t>=t0&&t<t0+keep;
+el.style.opacity=vis?Math.min(1,p*3):0;el.style.transform=`rotate(${rot}deg) scale(${lerp(2.2,1,eo(p))})`;}
+
+function place(el,x,y,w,o=1,rot=0){el.style.left=(x-w/2)+'px';el.style.top=y+'px';el.style.width=w+'px';el.style.height=(w*1000/740)+'px';el.style.opacity=o;el.style.transform=`rotate(${rot}deg)`}
+
+window.render=function(t){
+ $('grain').style.transform=`translate(${(Math.floor(t*12)*37)%40-20}px,${(Math.floor(t*12)*53)%40-20}px)`;
+ title('t1',0,2,t);title('t2',2,6,t);title('t3',6,11,t);title('t4',11,17,t);title('t5',17,21,t);title('t6',21,27,t);title('t7',27,30.5,t);
+ // maps
+ const L=$('mapL'),R=$('mapR');
+ let ml={x:270,y:330,w:300,o:1,r:0},mr={x:270,y:330,w:300,o:1,r:0};
+ const pin=eb(seg(t,0,.35));ml.w=mr.w=300*pin;ml.y=mr.y=330+(300-ml.w)*.6;
+ if(t>=2){const p=eio(seg(t,2,2.8));ml={x:lerp(270,140,p),y:lerp(330,420,p),w:lerp(300,220,p),o:1,r:-4*p};mr={x:lerp(270,400,p),y:lerp(330,420,p),w:lerp(300,220,p),o:1,r:4*p};}
+ if(t>=11){const p=eio(seg(t,10.8,11.3));ml.o=mr.o=1-p;ml.y+=40*p;mr.y+=40*p}
+ if(t>=21){const p=eio(seg(t,21,21.5));const bob=Math.sin(t*3)*3;ml={x:150,y:lerp(320,270,p)+bob,w:140,o:p,r:-4};mr={x:390,y:lerp(320,270,p)-bob,w:140,o:p,r:4}}
+ if(t>=27){const p=eio(seg(t,27,27.5));ml={x:lerp(150,145,p),y:lerp(270,300,p),w:lerp(150,210,p),o:1,r:-4};mr={x:lerp(390,395,p),y:lerp(270,300,p),w:lerp(150,210,p),o:1,r:4};
+   const pulse=1+0.03*Math.sin((t-27.5)*6)*seg(t,27.5,28);ml.w*=pulse;mr.w*=pulse;}
+ place(L,ml.x,ml.y,ml.w,ml.o,ml.r);place(R,mr.x,mr.y,mr.w,mr.o,mr.r);
+ $('pL').setAttribute('fill',mix('#17171B','#E0312B',eo(seg(t,2.3,2.9))));
+ // eq
+ const eqp=seg(t,2.7,2.9);$('eq').style.opacity=(t<11?eqp:0)*(1-seg(t,10.8,11.1));$('eq').style.top='540px';
+ // stamp1
+ stamp($('st1'),0.6,t,-8,1.4);
+ // labels
+ const lp=(a)=>{const p=seg(t,a,a+.18);return [Math.min(1,p*3),lerp(2,1,eo(p))]};
+ let [o1,s1]=lp(3.2),[o2,s2]=lp(3.6);const fade=1-seg(t,10.8,11.1);
+ const LL=$('labL'),LR=$('labR');LL.style.left=(140-58)+'px';LL.style.top='735px';LR.style.left=(400-66)+'px';LR.style.top='735px';
+ LL.style.opacity=o1*fade;LL.style.transform=`rotate(-3deg) scale(${s1})`;LR.style.opacity=o2*fade;LR.style.transform=`rotate(3deg) scale(${s2})`;
+ // people
+ for(const p of PEOPLE){const q=seg(t,p.t,p.t+.35);const vis=t>=p.t&&t<11.1;p.el.style.opacity=vis?Math.min(1,q*4)*fade:0;
+   const y=lerp(p.y-260,p.y,eo(Math.min(1,q*1.15)))-Math.max(0,Math.sin(Math.min(1,q)*Math.PI)*0)*0;p.el.style.left=p.x+'px';p.el.style.top=y+'px';
+   p.el.style.transform=`scale(${q<.85?1:1+0.15*Math.sin((q-.85)/.15*Math.PI)},${q<.85?1:1-0.15*Math.sin((q-.85)/.15*Math.PI)})`;}
+ // ballot
+ const bp=seg(t,11,11.5),bo=seg(t,16.8,17);const B=$('ballot');B.style.opacity=t>=11&&t<17?1:0;
+ B.style.transform=`translateY(${(1-eo(bp))*700 - eio(bo)*800}px) rotate(${(1-eo(bp))*12-2}deg)`;
+ const cross=(id,a)=>{const p=seg(t,a,a+.35);const len=60;$(id).innerHTML=p>0?`<svg width="52" height="56" viewBox="0 0 52 56"><path d="M6 8 L46 50" stroke="#E0312B" stroke-width="7" stroke-linecap="round" stroke-dasharray="${len}" stroke-dashoffset="${len*(1-Math.min(1,p*2))}"/><path d="M46 8 L6 50" stroke="#E0312B" stroke-width="7" stroke-linecap="round" stroke-dasharray="${len}" stroke-dashoffset="${len*(1-cl(p*2-1))}"/></svg>`:''};
+ cross('bx1',12.4);cross('bx2',13.6);
+ // wheel
+ const W=$('wheelWrap');const wi=seg(t,17,17.4),wo=seg(t,20.9,21.1);W.style.opacity=t>=17&&t<21.1?Math.min(eo(wi),1-wo):0;
+ W.style.transform=`scale(${0.6+0.4*eb(wi)})`;$('wheel').style.transform=`rotate(${-48+wheelRot(t)}deg)`;
+ stamp($('st2'),20.35,t,-10,0.6);if(t>20.9)$('st2').style.opacity=1-wo;
+ // arrow
+ const ap=seg(t,21.3,21.6);$('arrow').style.opacity=t>=21.3&&t<27?eo(ap)*(1-seg(t,26.8,27)):0;$('arrow').style.transform=`translateY(${Math.abs(Math.sin((t-21.3)*4))*18}px)`;
+ // comments
+ const cIn=(el,a)=>{const p=seg(t,a,a+.4);el.style.opacity=t>=a&&t<27?eo(p)*(1-seg(t,26.8,27)):0;el.style.transform=`translateX(${(1-eo(p))*-500}px)`};
+ cIn($('c1'),21.6);cIn($('c2'),22.0);
+ const heart=(h,n,a,end)=>{const p=seg(t,a,a+.25);$(h).firstChild.textContent=t>=a?'❤️':'♡';$(h).style.transform=`scale(${t>=a?1+0.5*Math.sin(Math.min(1,p)*Math.PI):1})`;
+   };
+ heart('h1','n1',23.2,8412);heart('h2','n2',24.4,8197);
+ // follow
+ const fp=seg(t,27.6,27.9);const F=$('fol');F.style.opacity=t>=27.6?1:0;F.style.transform=`scale(${eb(fp)*(1+0.05*Math.sin(Math.max(0,t-28.2)*7)*(t>28.2?1:0))})`;
+ F.style.top='640px';
+ stamp($('st3'),28.6,t,-6);
+};
+render(0);
+</script></body></html>
