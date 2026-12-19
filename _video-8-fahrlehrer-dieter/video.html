@@ -411,7 +411,7 @@ function doorScene(t) {
     const x = DX + 90 + i * 150 + (r % 2 ? 75 : 0), feet = DY + DH + 40 - r * 70, h = [900, 760, 640][r] + rnd(i + r * 7) * 60;
     person(x, feet, h, { col: ["#0a090b", "#1a171c", "#2a252b"][r], rim: "rgba(255,225,190,.8)", side: i % 2 ? 1 : -1, sway: Math.sin(RT * 1.3 + i + r) * .012 });
   }
-  for (let i = 0; i < 5; i++) { const x = DX + 90 + i * 150, h = 900 + rnd(i) * 60, kx = x + h * .11, ky = DY + DH + 40 - h * .5; ctx.save(); ctx.translate(kx, ky + Math.sin(RT * 3 + i) * 5); ctx.rotate(Math.sin(RT * 2 + i) * .3); keyIcon(0, 0, 2.2); ctx.restore(); }
+  for (let i = 0; i < 5; i++) { const x = DX + 90 + i * 150, h = 900 + rnd(i) * 60, kx = x + h * .11, ky = DY + DH + 40 - h * .26; ctx.save(); ctx.translate(kx, ky + Math.sin(RT * 3 + i) * 5); ctx.rotate(Math.sin(RT * 2 + i) * .3); keyIcon(0, 0, 2.2); ctx.restore(); }
   ctx.restore();
   // door leaf swinging open
   const dw = DW * (1 - open * .88);
