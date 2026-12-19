@@ -40,7 +40,7 @@ function burst(x, y, k, seed, n = 26, dist = 160, col = '255,226,150') {
 
 // ---------- timeline ----------
 const S1 = 2.4, S2 = 12.0, S3 = 20.6, CTA = 29.0, DURATION = 34.5;
-const JAR = [['💧', 'Brunnen bauen'], ['📖', 'Koran spenden'], ['🎓', 'Wissen weitergeben'], ['🕌', 'Moschee bauen'], ['🌳', 'Baum pflanzen'], ['👶', 'Gutes Kind erziehen']];
+const JAR = [['💧', 'Brunnen bauen'], ['📖', 'Koran spenden'], ['🎓', 'Wissen weitergeben'], ['🕌', 'Moschee bauen'], ['🌳', 'Baum pflanzen'], ['🤲', 'Gutes Kind erziehen']];
 const SEC = [['📱', 'Anonym online spenden'], ['📦', 'Spendenbox, wenn keiner hinschaut'], ['🍲', 'Essen heimlich vor die Tür stellen'], ['🧾', 'Eine Rechnung still bezahlen']];
 const JT = i => S1 + 4.3 + i * .32, ST = i => S2 + 3.3 + i * .55;
 const CHECKS = SEC.map((_, i) => ST(i) + .3);
@@ -111,7 +111,7 @@ function scene1(t) {
 // ---------- scene 2: secret donation ----------
 function scene2(t) {
   const a = sceneTitle(2, 'Die geheime Spende', 'Niemand sieht es – außer Allah.', t, S2, S3); if (a <= 0) return;
-  emoji('🤫', 540, 590, 130, a * fadeIn(t, S2 + .4, .3));
+  emoji('🔒', 540, 590, 130, a * fadeIn(t, S2 + .4, .3));
   text('So heimlich, dass deine linke Hand', 540, 750, 'italic 600 50px "Cormorant Garamond"', '#F5EFE3', a * fadeIn(t, S2 + .9, .3));
   text('nicht weiß, was die rechte gibt.', 540, 815, 'italic 600 50px "Cormorant Garamond"', '#F5EFE3', a * fadeIn(t, S2 + 1.2, .3));
   const p = backOut((t - S2 - 1.9) / .45);
