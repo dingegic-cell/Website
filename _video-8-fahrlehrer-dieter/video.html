@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>24hcut – Fahrlehrer Dieter</title>
+<style>
+  @font-face { font-family: "Outfit"; src: url("../assets/fonts/outfit-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Figtree"; src: url("../assets/fonts/figtree-latin-wght-normal.woff2") format("woff2"); font-weight: 300 900; }
+  @font-face { font-family: "Figtree"; src: url("../assets/fonts/figtree-latin-ext-wght-normal.woff2") format("woff2"); font-weight: 300 900; unicode-range: U+0100-024F; }
+  html, body { margin: 0; background: #000; }
+  canvas { display: block; width: 360px; height: 640px; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script src="timeline.js" onerror="void 0"></script>
+<script>
+/* "Fahrlehrer Dieter" part 1: since the licence reform was announced nobody signs up; his only student is a traffic cone.
+   A video turns it around; cliffhanger: 12 driving instructors at his door. No faces (silhouettes only).
+   All times are "design" times; timeline.js can warp them. */
+const W = 1080, H = 1920, DURATION = 40.0;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const eOut = p => 1 - Math.pow(1 - p, 3);
+const eIn = p => p * p * p;
+const eInOut = p => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+const eBack = p => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+const lerp = (a, b, p) => a + (b - a) * p;
+const rnd = s => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const F = (size, w = 800, fam = "Figtree") => `${w} ${size}px "${fam}", "Noto Color Emoji"`;
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+let RT = 0, FRAME = 0;
+const flick = (k = 0) => .82 + .18 * rnd(Math.floor(RT * 14) + k * 31);
+const QSTART = -10;
+const IMG = {};
+
+/* ---------- script ---------- */
+const SC = [["hook", 0], ["msgs", 3.0], ["class", 8.0], ["cone", 11.5], ["bills", 15.0], ["dm", 18.0], ["promo", 22.0],
+  ["morning", 30.0], ["door", 33.0], ["black", 37.0], ["end", 37.4]];
+const CAPS = [ // narrator (Helmut)
+  [6.6, 8.0, ["Alle warten.", "Auf den billigen Führerschein."]],
+  [11.7, 13.0, ["Seine einzige Schülerin:", "ein Leitkegel."]],
+  [13.0, 15.0, ["Sie ist schon dreimal durch", "die Prüfung gefallen."]],
+  [15.2, 18.0, ["Noch 3 Monate, dann ist", "die Fahrschule pleite."]],
+];
+const DIALOG = [
+  [8.3, 10.0, "dieter", "Rechts vor links. Fragen?"],
+  [10.0, 11.5, "dieter", "… Keine Fragen."],
+  [32.0, 33.0, "dieter", "Kegel. Du bist raus."],
+  [35.0, 37.0, "fremd", "Wir sind Fahrlehrer. Wer hat dieses Video gemacht?"],
+];
+const WHO = { dieter: ["Dieter", "#ffd84a"], fremd: ["Fremder Fahrlehrer", "#c9ced8"] };
+const PROMO = [ // the video 24hcut makes for Dieter
+  [22.2, 23.6, ["Alle warten", "auf die Reform."], "#fff"],
+  [23.6, 25.0, ["Weißt du, was passiert,", "wenn sie kommt?"], "#fff"],
+  [25.0, 26.6, ["Alle melden sich am", "selben Tag an."], "#fff"],
+  [26.6, 28.0, null, null],
+  [28.0, 30.0, ["Wer JETZT anfängt,", "fährt schon, während die", "anderen noch warten."], "#ffd84a"],
+];
+const SHAKES = [[0.9, 12], [14.35, 14], [15.3, 6], [15.7, 6], [16.1, 6], [22.2, 8], [25.0, 8], [28.0, 10], [33.0, 6], [33.35, 6], [33.7, 6]];
+function shake(t) { let dx = 0, dy = 0; for (const [s, a] of SHAKES) { const u = t - s; if (u < 0 || u > .5) continue; const k = a * Math.exp(-u * 8); dx += Math.sin(u * 83) * k; dy += Math.cos(u * 71) * k; } return [dx, dy]; }
+const sceneAt = t => { let k = 0; for (let i = 0; i < SC.length; i++) if (t >= SC[i][1]) k = i; return k; };
+
+/* ---------- drawing helpers ---------- */
+function person(x, feet, h, { col = "#0c0a09", rim = "rgba(255,170,90,.55)", side = 1, sway = 0 } = {}) { // seen from behind
+  ctx.save(); ctx.translate(x, feet); ctx.rotate(sway);
+  const draw = () => {
+    ctx.beginPath();
+    ctx.moveTo(-h * .07, 0); ctx.lineTo(-h * .085, -h * .46); ctx.lineTo(-h * .14, -h * .5);
+    ctx.quadraticCurveTo(-h * .15, -h * .8, -h * .05, -h * .82); ctx.lineTo(h * .05, -h * .82);
+    ctx.quadraticCurveTo(h * .15, -h * .8, h * .14, -h * .5); ctx.lineTo(h * .085, -h * .46); ctx.lineTo(h * .07, 0); ctx.closePath(); ctx.fill();
+    ctx.fillRect(-h * .03, -h * .87, h * .06, h * .07);
+    ctx.beginPath(); ctx.ellipse(0, -h * .92, h * .068, h * .078, 0, 0, 7); ctx.fill();
+  };
+  ctx.fillStyle = rim; ctx.save(); ctx.translate(side * 4, -2); draw(); ctx.restore();
+  ctx.fillStyle = col; draw();
+  ctx.restore();
+}
+function seated(x, y, s, t) { // man from behind at a table, head down
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = "rgba(255,160,80,.35)";
+  ctx.beginPath(); ctx.ellipse(4, -205, 52, 58, .25, 0, 7); ctx.fill();
+  ctx.fillStyle = "#0b0908";
+  ctx.beginPath(); ctx.moveTo(-120, 0); ctx.quadraticCurveTo(-130, -150, -60, -170); ctx.lineTo(60, -170); ctx.quadraticCurveTo(130, -150, 120, 0); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, -205 + Math.sin(t * 1.3) * 2, 50, 56, .25, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function glow(x, y, r, col, a) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col.replace("A", a)); g.addColorStop(1, col.replace("A", 0));
+  ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+}
+function bricks(x0, y0, x1, y1, base, line) {
+  ctx.fillStyle = base; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.strokeStyle = line; ctx.lineWidth = 3;
+  for (let y = y0, r = 0; y < y1; y += 46, r++) {
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+    for (let x = x0 + (r % 2 ? 0 : 55); x < x1; x += 110) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, Math.min(y + 46, y1)); ctx.stroke(); }
+  }
+}
+
+/* ---------- scenes ---------- */
+function storefront(t, morning) {
+  // sky
+  const sky = ctx.createLinearGradient(0, 0, 0, 900);
+  if (morning) { sky.addColorStop(0, "#2d4a78"); sky.addColorStop(.6, "#c9875c"); sky.addColorStop(1, "#f2b277"); }
+  else { sky.addColorStop(0, "#03050b"); sky.addColorStop(1, "#0d1424"); }
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 900);
+  if (!morning) for (let i = 0; i < 40; i++) { ctx.fillStyle = `rgba(255,255,255,${.2 + .5 * rnd(i + 3)})`; ctx.fillRect(rnd(i) * W, rnd(i + 9) * 650, 3, 3); }
+  // neighbouring houses
+  ctx.fillStyle = morning ? "#3a2f33" : "#07080c"; ctx.fillRect(0, 560, 70, 1000); ctx.fillRect(1010, 600, 70, 1000);
+  // facade
+  bricks(70, 640, 1010, 1480, morning ? "#5a3a2e" : "#1c1210", morning ? "rgba(0,0,0,.22)" : "rgba(0,0,0,.4)");
+  // sign
+  ctx.fillStyle = "#0d0b0a"; rr(170, 690, 740, 130, 14); ctx.fill();
+  ctx.save(); ctx.font = F(86, 900, "Outfit"); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const txt = "PIZZERIA LUCA";
+  if (morning) { ctx.fillStyle = "#e9c3a0"; ctx.fillText(txt, 540, 758); }
+  else {
+    const chars = [...txt]; let x = 540 - ctx.measureText(txt).width / 2;
+    for (let i = 0; i < chars.length; i++) {
+      const w = ctx.measureText(chars[i]).width, dead = i === 12 && rnd(Math.floor(RT * 9)) > .55;
+      ctx.shadowColor = "#ff5a2e"; ctx.shadowBlur = dead ? 0 : 30; ctx.fillStyle = dead ? "#3a1a12" : `rgba(255,${120 + 40 * flick(i)},90,1)`;
+      ctx.textAlign = "left"; ctx.fillText(chars[i], x, 758); x += w;
+    }
+  }
+  ctx.restore();
+  // awning
+  for (let i = 0; i < 12; i++) {
+    ctx.fillStyle = i % 2 ? (morning ? "#efe2d2" : "#3a3230") : (morning ? "#b4342c" : "#4a1210");
+    ctx.beginPath(); ctx.moveTo(120 + i * 70, 860); ctx.lineTo(190 + i * 70, 860); ctx.lineTo(195 + i * 70, 930); ctx.arc(160 + i * 70, 930, 35, 0, Math.PI); ctx.fill();
+  }
+  // window + door
+  const win = ctx.createLinearGradient(0, 960, 0, 1340);
+  if (morning) { win.addColorStop(0, "#ffd9a0"); win.addColorStop(1, "#d98c4a"); } else { win.addColorStop(0, "#2a1a0e"); win.addColorStop(1, "#120a05"); }
+  ctx.fillStyle = "#0a0807"; ctx.fillRect(120, 950, 520, 400); ctx.fillRect(690, 940, 260, 540);
+  ctx.fillStyle = win; ctx.fillRect(135, 965, 490, 370); ctx.fillRect(705, 955, 230, 260);
+  ctx.fillStyle = morning ? "rgba(60,30,15,.5)" : "rgba(0,0,0,.6)"; // tables inside
+  for (const x of [230, 420]) { ctx.fillRect(x - 70, 1240, 140, 14); ctx.fillRect(x - 6, 1254, 12, 80); }
+  if (!morning) { ctx.save(); ctx.globalAlpha = .9; ctx.fillStyle = "#e6d7c2"; rr(745, 1030, 150, 70, 8); ctx.fill();
+    ctx.fillStyle = "#7a1a12"; ctx.font = F(30, 800); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("GESCHLOSSEN", 820, 1066); ctx.restore(); }
+  else { ctx.fillStyle = "#fff2dd"; rr(745, 1030, 150, 70, 8); ctx.fill(); ctx.fillStyle = "#1f6b2e"; ctx.font = F(36, 800); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("GEÖFFNET", 820, 1066); }
+  // sidewalk
+  const sw = ctx.createLinearGradient(0, 1480, 0, H);
+  if (morning) { sw.addColorStop(0, "#6b5b56"); sw.addColorStop(1, "#3c3332"); } else { sw.addColorStop(0, "#15151a"); sw.addColorStop(1, "#060608"); }
+  ctx.fillStyle = sw; ctx.fillRect(0, 1480, W, H - 1480);
+  ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 4;
+  for (let i = -6; i < 12; i++) { ctx.beginPath(); ctx.moveTo(540 + i * 140, 1480); ctx.lineTo(540 + i * 420, H); ctx.stroke(); }
+  if (!morning) {
+    glow(380, 1150, 420, "rgba(255,140,60,A)", .18 * flick(2));
+    glow(540, 760, 520, "rgba(255,80,40,A)", .16 * flick(5));
+    ctx.fillStyle = "rgba(255,120,60,.08)"; ctx.fillRect(120, 1480, 520, 200);
+    person(820, 1520, 560, { rim: "rgba(255,120,70,.7)", sway: Math.sin(RT * .8) * .01 });
+  } else {
+    glow(540, 300, 900, "rgba(255,200,140,A)", .25);
+    // the queue: from the door, along the street towards the camera, out of frame
+    const Q = 16;
+    for (let i = Q - 1; i >= 0; i--) {
+      const p = i / (Q - 1), x = lerp(760, -60, p) + Math.sin(i * 2.3) * 40, feet = lerp(1520, 1990, p ** 1.4), h = lerp(430, 1050, p ** 1.4);
+      const appear = prog(t, QSTART + i * .03, QSTART + .3 + i * .03);
+      ctx.globalAlpha = appear; person(x, feet, h * (.92 + rnd(i) * .16), { col: "#120d0c", rim: "rgba(255,190,130,.75)", side: -1, sway: Math.sin(RT * 1.2 + i) * .012 }); ctx.globalAlpha = 1;
+    }
+    for (let i = 0; i < 4; i++) person(1040 - i * 40, 1505, 380, { col: "#1b1414", rim: "rgba(255,190,130,.5)" }); // round the corner
+  }
+}
+
+
+
+function phoneFrame(draw, { y = 560, s = .85 } = {}) {
+  ctx.fillStyle = "#040406"; ctx.fillRect(0, 0, W, H);
+  glow(540, 1000, 800, "rgba(120,150,255,A)", .10);
+  ctx.save(); ctx.translate(540, y); ctx.scale(s, s); ctx.translate(-540, -380);
+  const pw = 640, ph = 1240, x = 220, py = 380;
+  ctx.fillStyle = "#1a1a1f"; rr(x - 18, py - 18, pw + 36, ph + 36, 90); ctx.fill();
+  ctx.fillStyle = "#0b0b10"; rr(x, py, pw, ph, 74); ctx.fill();
+  ctx.save(); rr(x, py, pw, ph, 74); ctx.clip(); draw(x, py, pw, ph); ctx.restore();
+  ctx.restore();
+}
+
+
+/* ---------- props ---------- */
+function schoolCar(x, y, s) { // side view, "FAHRSCHULE" roof sign
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.beginPath(); ctx.ellipse(0, 130, 420, 30, 0, 0, 7); ctx.fill();
+  const g = ctx.createLinearGradient(0, -170, 0, 120); g.addColorStop(0, "#c9ccd2"); g.addColorStop(.5, "#7d828b"); g.addColorStop(1, "#30333a");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-400, 100); ctx.lineTo(-400, 0); ctx.quadraticCurveTo(-390, -50, -300, -60); ctx.lineTo(-200, -70);
+  ctx.quadraticCurveTo(-120, -170, 0, -175); ctx.lineTo(170, -175); ctx.quadraticCurveTo(260, -160, 300, -70); ctx.lineTo(380, -55); ctx.quadraticCurveTo(410, -30, 410, 20); ctx.lineTo(410, 100); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "rgba(20,30,45,.85)"; ctx.beginPath(); ctx.moveTo(-170, -75); ctx.quadraticCurveTo(-110, -158, 0, -160); ctx.lineTo(160, -160); ctx.quadraticCurveTo(235, -148, 270, -75); ctx.fill();
+  for (const wx of [-250, 260]) { ctx.fillStyle = "#0a0a0c"; ctx.beginPath(); ctx.arc(wx, 100, 72, 0, 7); ctx.fill(); ctx.fillStyle = "#4a4d55"; ctx.beginPath(); ctx.arc(wx, 100, 34, 0, 7); ctx.fill(); }
+  ctx.fillStyle = "#ffd400"; rr(-120, -240, 260, 62, 8); ctx.fill(); ctx.fillStyle = "#111"; ctx.font = F(36, 900, "Outfit"); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("FAHRSCHULE", 10, -207);
+  ctx.fillStyle = "#222"; ctx.fillRect(-30, -178, 80, 6);
+  ctx.restore();
+}
+function cone(x, y, s, rot = 0) { // traffic cone, pivot at its base
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+  ctx.fillStyle = "#1a1a1a"; ctx.fillRect(-110, -20, 220, 26);
+  ctx.fillStyle = "#ff6a13"; ctx.beginPath(); ctx.moveTo(-80, -20); ctx.lineTo(80, -20); ctx.lineTo(22, -330); ctx.lineTo(-22, -330); ctx.fill();
+  ctx.fillStyle = "#f4f4f4"; ctx.beginPath(); ctx.moveTo(-63, -110); ctx.lineTo(63, -110); ctx.lineTo(54, -160); ctx.lineTo(-54, -160); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-45, -210); ctx.lineTo(45, -210); ctx.lineTo(37, -255); ctx.lineTo(-37, -255); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.beginPath(); ctx.moveTo(-50, -25); ctx.lineTo(-30, -25); ctx.lineTo(-8, -320); ctx.lineTo(-14, -320); ctx.fill();
+  ctx.restore();
+}
+function keyIcon(x, y, s) { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.strokeStyle = "#ffd84a"; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, 0, 14, 0, 7); ctx.stroke(); ctx.fillStyle = "#d9c27a"; ctx.fillRect(12, -3, 34, 6); ctx.fillRect(36, 0, 6, 12); ctx.restore(); }
+
+/* ---------- scenes ---------- */
+function parkingLot(t, dim = 1) {
+  const sky = ctx.createLinearGradient(0, 0, 0, 1200); sky.addColorStop(0, "#05070f"); sky.addColorStop(1, "#1a2236");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#0a0b10"; ctx.fillRect(0, 900, W, 300); for (let i = 0; i < 12; i++) ctx.fillRect(i * 95, 820 - rnd(i) * 160, 80, 400); // buildings
+  for (let i = 0; i < 20; i++) if (rnd(i + 50) > .6) { ctx.fillStyle = `rgba(255,200,120,${.25 * flick(i)})`; ctx.fillRect(10 + i * 52, 860 - rnd(i) * 120, 14, 18); }
+  const ground = ctx.createLinearGradient(0, 1180, 0, H); ground.addColorStop(0, "#1d1f26"); ground.addColorStop(1, "#07070a");
+  ctx.fillStyle = ground; ctx.fillRect(0, 1180, W, H - 1180);
+  ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 6; for (let i = -3; i < 6; i++) { ctx.beginPath(); ctx.moveTo(180 + i * 260, 1240); ctx.lineTo(i * 420 - 120, H); ctx.stroke(); }
+  // lamp with flicker
+  ctx.fillStyle = "#111"; ctx.fillRect(820, 520, 16, 760); ctx.fillRect(700, 520, 136, 14);
+  const lf = rnd(Math.floor(RT * 8)) > .15 ? 1 : .2;
+  ctx.save(); ctx.globalCompositeOperation = "lighter"; const cone2 = ctx.createLinearGradient(0, 540, 0, 1700); cone2.addColorStop(0, `rgba(255,190,110,${.45 * lf * dim})`); cone2.addColorStop(1, "rgba(255,190,110,0)");
+  ctx.fillStyle = cone2; ctx.beginPath(); ctx.moveTo(690, 540); ctx.lineTo(740, 540); ctx.lineTo(1100, 1700); ctx.lineTo(260, 1700); ctx.fill(); ctx.restore();
+  schoolCar(560, 1460, 1.05);
+}
+function hookScene(t) {
+  parkingLot(t);
+  ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const p1 = eBack(prog(t, 0, .25));
+  ctx.save(); ctx.translate(540, 470); ctx.scale(p1, p1);
+  ctx.fillStyle = "rgba(10,12,16,.85)"; rr(-470, -120, 940, 240, 36); ctx.fill(); ctx.strokeStyle = "#4cd964"; ctx.lineWidth = 6; ctx.stroke();
+  ctx.fillStyle = "#fff"; ctx.font = F(62, 900); ctx.fillText("Führerscheinreform", 0, -42); ctx.fillText("angekündigt:", -60, 40);
+  ctx.fillStyle = "#4cd964"; ctx.font = F(92, 900, "Outfit"); ctx.fillText("✓", 260, 40);
+  ctx.restore();
+  const p2 = eBack(prog(t, .8, 1.05));
+  if (t > .8) {
+    ctx.save(); ctx.translate(540, 760); ctx.scale(p2, p2);
+    ctx.fillStyle = "rgba(10,12,16,.85)"; rr(-470, -120, 940, 240, 36); ctx.fill(); ctx.strokeStyle = "#ff3b30"; ctx.lineWidth = 6; ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = F(62, 900); ctx.fillText("Neue Fahrschüler", 0, -42); ctx.fillText("bei Dieter:", -60, 40);
+    const n = Math.max(0, Math.round(lerp(12, 0, eOut(prog(t, .9, 1.6)))));
+    ctx.fillStyle = "#ff3b30"; ctx.font = F(110, 900, "Outfit"); ctx.shadowColor = "rgba(255,40,30,.8)"; ctx.shadowBlur = 30; ctx.fillText(String(n), 250, 44);
+    ctx.restore();
+  }
+}
+function msgsScene(t) {
+  phoneFrame((x, y, pw, ph) => {
+    ctx.fillStyle = "#0f0f14"; ctx.fillRect(x, y, pw, ph);
+    ctx.fillStyle = "#fff"; ctx.font = F(42, 900, "Outfit"); ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText("Fahrschule Dieter · Anfragen", x + 46, y + 110);
+    const M = [[3.4, "Sorry, ich warte auf die Reform 🙏", "Jonas, 17"], [4.6, "Mein Papa sagt, nächstes Jahr wird's billiger.", "Mia, 18"], [5.8, "Bro, ich warte, bis der Führerschein 50 € kostet.", "Kevin, 17"]];
+    M.forEach(([s, txt, who], i) => {
+      if (t < s) return; const p = eBack(prog(t, s, s + .25)), yy = y + 300 + i * 300;
+      ctx.save(); ctx.translate(x + 60, yy); ctx.scale(p, p);
+      ctx.font = F(44, 700); const words = txt.split(" "), lines = []; let cur = "";
+      for (const w of words) { const tt = cur ? cur + " " + w : w; if (ctx.measureText(tt).width > 470 && cur) { lines.push(cur); cur = w; } else cur = tt; } lines.push(cur);
+      const bh = 60 + lines.length * 54;
+      ctx.fillStyle = "#2a2a33"; rr(0, -bh / 2, 530, bh, 30); ctx.fill();
+      ctx.fillStyle = "#fff"; lines.forEach((l, j) => ctx.fillText(l, 30, -bh / 2 + 56 + j * 54));
+      ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.font = F(30, 700); ctx.fillText(who, 8, -bh / 2 - 28);
+      ctx.restore();
+    });
+  });
+}
+function classScene(t) {
+  const wall = ctx.createLinearGradient(0, 0, 0, 1300); wall.addColorStop(0, "#1c2422"); wall.addColorStop(1, "#111614");
+  ctx.fillStyle = wall; ctx.fillRect(0, 0, W, H);
+  // whiteboard with an intersection
+  ctx.fillStyle = "#2a2f33"; ctx.fillRect(130, 560, 820, 520); ctx.fillStyle = "#e9ecee"; ctx.fillRect(150, 580, 780, 480);
+  ctx.fillStyle = "#b7bcc2"; ctx.fillRect(470, 580, 140, 480); ctx.fillRect(150, 760, 780, 140);
+  ctx.strokeStyle = "#fff"; ctx.setLineDash([22, 18]); ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(540, 580); ctx.lineTo(540, 1060); ctx.moveTo(150, 830); ctx.lineTo(930, 830); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = "#d33"; ctx.fillRect(560, 930, 44, 80); ctx.fillStyle = "#36c"; ctx.fillRect(330, 845, 80, 44);
+  ctx.strokeStyle = "#1a7a3a"; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(420, 867); ctx.lineTo(500, 867); ctx.stroke(); ctx.beginPath(); ctx.moveTo(500, 867); ctx.lineTo(482, 852); ctx.moveTo(500, 867); ctx.lineTo(482, 882); ctx.stroke();
+  ctx.fillStyle = "#1d1f22"; ctx.font = F(44, 800); ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText("Rechts vor links", 180, 625);
+  // empty chairs
+  const floor = ctx.createLinearGradient(0, 1150, 0, H); floor.addColorStop(0, "#22201c"); floor.addColorStop(1, "#0b0a09");
+  ctx.fillStyle = floor; ctx.fillRect(0, 1150, W, H - 1150);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) {
+    const s = .55 + r * .18, x = 540 + (c - 2) * 200 * s, y = 1260 + r * 170;
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = "#0c0b0a";
+    ctx.fillRect(-90, -40, 180, 18); ctx.fillRect(-80, -22, 10, 120); ctx.fillRect(70, -22, 10, 120); ctx.fillRect(-60, -150, 120, 90); ctx.fillRect(-60, -60, 10, 160); ctx.fillRect(50, -60, 10, 160);
+    ctx.restore();
+  }
+  // Dieter at the board with a pointer
+  person(940, 1300, 820, { col: "#0a0a0c", rim: "rgba(180,220,200,.55)", side: -1, sway: Math.sin(RT * .9) * .01 });
+  ctx.strokeStyle = "#0a0a0c"; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(880, 830); ctx.lineTo(lerp(700, 640, (Math.sin(RT * 3) + 1) / 2), 760); ctx.stroke();
+  glow(540, 820, 700, "rgba(220,240,255,A)", .12);
+  // clock
+  ctx.fillStyle = "#e9e6dc"; ctx.beginPath(); ctx.arc(860, 330, 70, 0, 7); ctx.fill(); ctx.strokeStyle = "#111"; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(860, 330); ctx.lineTo(860 + Math.sin(RT) * 52, 330 - Math.cos(RT) * 52); ctx.stroke();
+}
+function coneScene(t) {
+  // view from the back seat through the windscreen
+  const turn = t > 14.2 ? Math.sin(prog(t, 14.2, 15.0) * Math.PI) * .9 : 0;
+  const sky = ctx.createLinearGradient(0, 0, 0, 1000); sky.addColorStop(0, "#1c2a4a"); sky.addColorStop(1, "#d98a5a");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 1100);
+  ctx.fillStyle = "#1e2418"; ctx.fillRect(0, 700, W, 500);
+  ctx.fillStyle = "#2b2c31"; ctx.beginPath(); ctx.moveTo(540 + turn * 300, 700); ctx.lineTo(560 + turn * 300, 700); ctx.lineTo(1300, 1200); ctx.lineTo(-200, 1200); ctx.fill();
+  ctx.fillStyle = "#3e5a36"; ctx.fillRect(0, 700, W, 20);
+  ctx.strokeStyle = "#f2f2f2"; ctx.lineWidth = 8; ctx.setLineDash([60, 50]); ctx.lineDashOffset = -RT * 400; ctx.beginPath(); ctx.moveTo(550 + turn * 300, 700); ctx.quadraticCurveTo(550 + turn * 150, 950, 540, 1200); ctx.stroke(); ctx.setLineDash([]);
+  // car interior
+  ctx.fillStyle = "#08080a"; ctx.fillRect(0, 0, W, 240); ctx.fillRect(0, 0, 90, 1300); ctx.fillRect(990, 0, 90, 1300);
+  ctx.beginPath(); ctx.moveTo(0, 1100); ctx.quadraticCurveTo(540, 1040, W, 1100); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+  ctx.fillStyle = "rgba(255,170,110,.12)"; ctx.fillRect(0, 1100, W, 30);
+  ctx.fillStyle = "#111"; ctx.fillRect(500, 240, 80, 40); // mirror
+  // driver (Dieter) from behind, left
+  ctx.fillStyle = "#0c0c0e"; ctx.beginPath(); ctx.ellipse(310, 920, 95, 110, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(130, 1500); ctx.quadraticCurveTo(140, 1060, 310, 1040); ctx.quadraticCurveTo(480, 1060, 490, 1500); ctx.fill();
+  ctx.fillStyle = "rgba(255,170,110,.35)"; ctx.beginPath(); ctx.ellipse(318, 912, 95, 110, 0, -1.2, .3); ctx.fill();
+  // passenger seat with the cone
+  ctx.fillStyle = "#121216"; rr(600, 1000, 340, 700, 60); ctx.fill(); rr(690, 900, 160, 130, 40); ctx.fill();
+  const fall = eIn(prog(t, 14.2, 14.55)) * 1.25;
+  cone(770, 1380, 1.25, fall);
+  if (fall < .3) { ctx.strokeStyle = "#3a3a42"; ctx.lineWidth = 26; ctx.beginPath(); ctx.moveTo(920, 1060); ctx.lineTo(650, 1380); ctx.stroke(); }
+}
+function billsScene(t) {
+  const wood = ctx.createLinearGradient(0, 0, W, H); wood.addColorStop(0, "#2a1c12"); wood.addColorStop(1, "#120b07");
+  ctx.fillStyle = wood; ctx.fillRect(0, 0, W, H);
+  const B = [["MIETE", "Theorieraum", "1.450,00 €", 260, 800, -.12, 15.3], ["LEASING", "Fahrschulauto", "689,00 €", 800, 940, .1, 15.7], ["VERSICHERUNG", "Kfz + Haftpflicht", "312,40 €", 520, 1300, -.03, 16.1]];
+  for (const [h, sub, amt, x, y, r, st] of B) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(r); ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 40; ctx.shadowOffsetY = 18;
+    ctx.fillStyle = "#ece6da"; ctx.fillRect(-250, -320, 500, 640); ctx.shadowColor = "transparent";
+    ctx.fillStyle = "#1d1d22"; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = F(50, 900, "Outfit"); ctx.fillText(h, -210, -240);
+    ctx.font = F(30, 600); ctx.fillText(sub, -210, -180); ctx.fillStyle = "rgba(0,0,0,.15)"; for (let i = 0; i < 6; i++) ctx.fillRect(-210, -100 + i * 40, 300 + rnd(i + x) * 100, 10);
+    ctx.fillStyle = "#1d1d22"; ctx.font = F(52, 900, "Outfit"); ctx.fillText(amt, -210, 200);
+    const sp = eBack(prog(t, st, st + .2));
+    if (sp > 0) { ctx.save(); ctx.translate(40, 40); ctx.rotate(-.3); ctx.scale(2 - sp, 2 - sp); ctx.globalAlpha = clamp(sp);
+      ctx.strokeStyle = "rgba(190,20,20,.9)"; ctx.lineWidth = 8; ctx.strokeRect(-180, -46, 360, 92); ctx.fillStyle = "rgba(190,20,20,.9)"; ctx.font = F(54, 900, "Outfit"); ctx.textAlign = "center"; ctx.fillText("ÜBERFÄLLIG", 0, 4); ctx.restore(); }
+    ctx.restore();
+  }
+  ctx.save(); ctx.globalCompositeOperation = "multiply"; const g = ctx.createRadialGradient(540, 1000, 200, 540, 1000, 1300); g.addColorStop(0, "#fff"); g.addColorStop(1, "#140a05");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+}
+function dmScene(t) {
+  const wood = ctx.createLinearGradient(0, 0, W, H); wood.addColorStop(0, "#1c140e"); wood.addColorStop(1, "#0a0705");
+  ctx.fillStyle = wood; ctx.fillRect(0, 0, W, H);
+  const vib = (t > 18.4 && t < 18.8) ? Math.sin(RT * 120) * 6 : 0;
+  ctx.save(); ctx.translate(540 + vib, 1080); ctx.rotate(-.06);
+  ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 50; ctx.shadowOffsetY = 20;
+  ctx.fillStyle = "#18181c"; rr(-330, -620, 660, 1240, 80); ctx.fill(); ctx.shadowColor = "transparent";
+  ctx.fillStyle = "#07070a"; rr(-310, -600, 620, 1200, 66); ctx.fill();
+  if (t > 18.4) {
+    glow(0, -200, 700, "rgba(130,160,255,A)", .2);
+    ctx.fillStyle = "#e8e8ee"; ctx.font = F(130, 300, "Outfit"); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("23:47", 0, -430);
+    const p = eBack(prog(t, 18.45, 18.7)); ctx.save(); ctx.scale(p, p);
+    ctx.fillStyle = "rgba(55,55,65,.97)"; rr(-290, -300, 580, 430, 36); ctx.fill();
+    if (IMG.icon) ctx.drawImage(IMG.icon, -260, -275, 76, 76);
+    ctx.textAlign = "left"; ctx.fillStyle = "#fff"; ctx.font = F(32, 900); ctx.fillText("24hcut", -165, -250);
+    ctx.font = F(24, 600); ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.fillText("Nachricht · jetzt", -165, -213);
+    ctx.font = F(32, 700); ctx.fillStyle = "#fff";
+    ["„Du brauchst kein", "billigeres Angebot.", "Du brauchst einen", "besseren Grund.", "Ich mach dir ein Video.", "Bis morgen.“"].forEach((l, i) => { const s2 = 18.9 + i * .28; if (t > s2) ctx.fillText(l, -255, -150 + i * 44); });
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function promoScene(t) {
+  ctx.fillStyle = "#06060a"; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 14; i++) glow((rnd(i) * W + RT * 30 * (rnd(i + 2) - .5) + W) % W, rnd(i + 5) * H, 140 + rnd(i + 3) * 160, i % 3 ? "rgba(255,212,0,A)" : "rgba(90,140,255,A)", .1);
+  // frame: this is the video
+  ctx.strokeStyle = "rgba(255,255,255,.25)"; ctx.lineWidth = 4; rr(40, 180, 1000, 1500, 40); ctx.stroke();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const [a, b, lines, col] of PROMO) {
+    if (t < a || t >= b) continue;
+    const p = eOut(prog(t, a, a + .2)), s = lerp(1.35, 1, p);
+    if (!lines) { // calendar card
+      ctx.save(); ctx.translate(540, 900); ctx.scale(s, s); ctx.globalAlpha = p;
+      ctx.fillStyle = "#f4f2ee"; rr(-380, -320, 760, 640, 40); ctx.fill(); ctx.fillStyle = "#ff3b30"; rr(-380, -320, 760, 130, [40, 40, 0, 0]); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.font = F(48, 900, "Outfit"); ctx.fillText("TERMINKALENDER", 0, -255);
+      ctx.fillStyle = "#333"; ctx.font = F(40, 700); ctx.fillText("Nächster freier Fahrtermin:", 0, -90);
+      ctx.fillStyle = "#ff3b30"; ctx.font = F(110, 900, "Outfit"); ctx.fillText("in 7 Monaten", 0, 60);
+      ctx.fillStyle = "rgba(0,0,0,.12)"; for (let i = 0; i < 7; i++) ctx.fillRect(-320 + i * 92, 170, 70, 70);
+      ctx.restore(); continue;
+    }
+    ctx.save(); ctx.translate(540, 760); ctx.scale(s, s); ctx.globalAlpha = p;
+    ctx.font = F(84, 900, "Outfit"); ctx.fillStyle = col;
+    lines.forEach((l, i) => ctx.fillText(l, 0, (i - (lines.length - 1) / 2) * 100));
+    ctx.restore();
+    if (a === 25.0) { // crowd
+      const cp = eOut(prog(t, 25.0, 25.5));
+      for (let r = 0; r < 2; r++) for (let i = 0; i < 9; i++) person(80 + i * 115 + (r ? 0 : 57), 1700 + (1 - cp) * 600 - r * 40, (r ? 460 : 560) + rnd(i + r * 9) * 80, { col: r ? "#16161c" : "#0a0a0e", rim: "rgba(255,212,0,.7)", sway: Math.sin(RT * 2 + i) * .02 });
+    }
+    if (a === 28.0) { // the driving school sign
+      const q = eBack(prog(t, 28.6, 28.9)); ctx.save(); ctx.translate(540, 1300); ctx.scale(q, q);
+      ctx.fillStyle = "#ffd400"; rr(-330, -70, 660, 140, 16); ctx.fill(); ctx.fillStyle = "#111"; ctx.font = F(62, 900, "Outfit"); ctx.fillText("FAHRSCHULE DIETER", 0, 4);
+      ctx.fillStyle = "#fff"; ctx.font = F(40, 800); ctx.fillText("Jetzt anmelden", 0, 120); ctx.restore();
+    }
+  }
+  ctx.fillStyle = "rgba(0,0,0,.6)"; rr(60, 1600, 380, 60, 30); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.font = F(32, 800); ctx.textAlign = "left"; ctx.fillText("@fahrschule_dieter", 84, 1631);
+}
+function morningScene(t) {
+  ctx.fillStyle = "#0d0f14"; ctx.fillRect(0, 0, W, H);
+  glow(540, 300, 900, "rgba(255,210,150,A)", .2);
+  const n = Math.round(lerp(0, 38, eInOut(prog(t, 30.2, 32.2))));
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillStyle = "rgba(10,10,12,.9)"; rr(140, 300, 800, 170, 34); ctx.fill(); ctx.strokeStyle = "#4cd964"; ctx.lineWidth = 5; ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.font = F(36, 700); ctx.fillText("Neue Anmeldungen", 540, 345);
+  ctx.fillStyle = "#4cd964"; ctx.font = F(80, 900, "Outfit"); ctx.fillText(String(n), 540, 412);
+  // calendar week
+  const days = ["Mo", "Di", "Mi", "Do", "Fr"]; ctx.font = F(32, 800);
+  days.forEach((d, i) => { ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.fillText(d, 230 + i * 155, 560); });
+  for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) {
+    const k = r * 5 + c, on = t > 30.3 + rnd(k) * 2.0;
+    ctx.fillStyle = on ? (k % 3 ? "#ffd84a" : "#4cd964") : "rgba(255,255,255,.07)"; rr(165 + c * 155, 600 + r * 95, 130, 78, 14); ctx.fill();
+    if (on) { ctx.fillStyle = "#111"; ctx.font = F(22, 800); ctx.fillText("Fahrstunde", 230 + c * 155, 639 + r * 95); }
+  }
+  cone(880, 1700, .7, t > 32.2 ? -lerp(0, 1.3, eIn(prog(t, 32.4, 32.8))) : 0);
+}
+function doorScene(t) {
+  ctx.fillStyle = "#060607"; ctx.fillRect(0, 0, W, H);
+  const open = eInOut(prog(t, 33.9, 34.5));
+  // outside (behind the door)
+  const DX = 150, DY = 560, DW = 780, DH = 1240;
+  ctx.save(); ctx.beginPath(); ctx.rect(DX, DY, DW, DH); ctx.clip();
+  const sky = ctx.createLinearGradient(0, DY, 0, DY + DH); sky.addColorStop(0, "#b7c9e2"); sky.addColorStop(1, "#f6cfa0"); ctx.fillStyle = sky; ctx.fillRect(DX, DY, DW, DH);
+  ctx.fillStyle = "#c9b79c"; ctx.fillRect(DX, DY + DH - 180, DW, 180);
+  glow(540, DY + 300, 700, "rgba(255,245,220,A)", .6);
+  for (let r = 2; r >= 0; r--) for (let i = 0; i < 5; i++) {
+    const x = DX + 90 + i * 150 + (r % 2 ? 75 : 0), feet = DY + DH + 40 - r * 70, h = [900, 760, 640][r] + rnd(i + r * 7) * 60;
+    person(x, feet, h, { col: ["#0a090b", "#1a171c", "#2a252b"][r], rim: "rgba(255,225,190,.8)", side: i % 2 ? 1 : -1, sway: Math.sin(RT * 1.3 + i + r) * .012 });
+  }
+  for (let i = 0; i < 5; i++) { const x = DX + 90 + i * 150, h = 900 + rnd(i) * 60, kx = x + h * .11, ky = DY + DH + 40 - h * .5; ctx.save(); ctx.translate(kx, ky + Math.sin(RT * 3 + i) * 5); ctx.rotate(Math.sin(RT * 2 + i) * .3); keyIcon(0, 0, 2.2); ctx.restore(); }
+  ctx.restore();
+  // door leaf swinging open
+  const dw = DW * (1 - open * .88);
+  ctx.fillStyle = "#2a1d14"; ctx.fillRect(DX, DY, dw, DH); ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(DX + dw - 20, DY, 20, DH);
+  ctx.fillStyle = "#c9a44a"; if (dw > 140) ctx.fillRect(DX + dw - 80, DY + 640, 34, 80);
+  ctx.strokeStyle = "#1a120c"; ctx.lineWidth = 34; ctx.strokeRect(DX - 17, DY - 17, DW + 34, DH + 34);
+    if (t < 33.9) { ctx.fillStyle = "rgba(255,230,190,.5)"; ctx.fillRect(DX, DY + DH - 6, DW, 6); }
+}
+function captions(t) {
+  for (const [a, b, lines] of CAPS) {
+    if (t < a || t >= b) continue;
+    const p = eOut(prog(t, a, a + .25)), q = 1 - prog(t, b - .12, b);
+    ctx.save(); ctx.globalAlpha = Math.min(p, q); ctx.translate(0, (1 - p) * 20);
+    ctx.font = F(66, 900); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    lines.forEach((l, i) => { const y = 430 + i * 80; ctx.lineWidth = 14; ctx.strokeStyle = "rgba(0,0,0,.8)"; ctx.lineJoin = "round"; ctx.strokeText(l, 540, y); ctx.fillStyle = "#fff"; ctx.fillText(l, 540, y); });
+    ctx.restore();
+  }
+}
+function dialog(t) {
+  for (const [a, b, who, txt] of DIALOG) {
+    if (t < a || t >= b) continue;
+    const p = eOut(prog(t, a, a + .2)), q = 1 - prog(t, b - .1, b), [name, col] = WHO[who];
+    ctx.save(); ctx.globalAlpha = Math.min(p, q); ctx.font = F(58, 900); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const words = ("„" + txt + "“").split(" "), lines = []; let cur = "";
+    for (const w of words) { const tt = cur ? cur + " " + w : w; if (ctx.measureText(tt).width > 900 && cur) { lines.push(cur); cur = w; } else cur = tt; }
+    lines.push(cur);
+    const y0 = 1380 - (lines.length - 1) * 36;
+    ctx.font = F(34, 900); const nw = ctx.measureText(name).width + 44;
+    ctx.fillStyle = col; rr(540 - nw / 2, y0 - 110, nw, 56, 28); ctx.fill(); ctx.fillStyle = "#111"; ctx.fillText(name, 540, y0 - 81);
+    ctx.font = F(58, 900);
+    lines.forEach((l, i) => { const y = y0 + i * 72; ctx.lineWidth = 14; ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.lineJoin = "round"; ctx.strokeText(l, 540, y); ctx.fillStyle = "#fff"; ctx.fillText(l, 540, y); });
+    ctx.restore();
+  }
+}
+function endCard(t) {
+  if (t < 37.4) return;
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.globalAlpha = eOut(prog(t, 37.5, 37.9)); ctx.fillStyle = "#fff"; ctx.font = F(86, 900);
+  ctx.fillText("Teil 2:", 540, 830); ctx.fillStyle = "#ffd84a"; ctx.fillText("Der Aufstand", 540, 940); ctx.fillText("der Fahrlehrer.", 540, 1040);
+  ctx.globalAlpha = prog(t, 38.2, 38.6); ctx.fillStyle = "#ffb02e"; ctx.font = F(48, 800); ctx.fillText("Folgen, um es nicht zu verpassen", 540, 1200);
+  ctx.globalAlpha = prog(t, 38.7, 39.1); ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.font = F(40, 700); ctx.fillText("@24hcut", 540, 1310);
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- main ---------- */
+const WARP = (window.TIMELINE && window.TIMELINE.warp) || [[0, 0], [DURATION, DURATION]];
+const REAL_DURATION = (window.TIMELINE && window.TIMELINE.total) || DURATION;
+window.REAL_DURATION = REAL_DURATION;
+function toDesign(r) { for (let i = 1; i < WARP.length; i++) { const [r0, d0] = WARP[i - 1], [r1, d1] = WARP[i]; if (r <= r1) return d0 + (d1 - d0) * clamp((r - r0) / (r1 - r0)); } return DURATION; }
+let grain;
+function drawScene(name, t) {
+  if (name === "hook") hookScene(t);
+  else if (name === "msgs") msgsScene(t);
+  else if (name === "class") classScene(t);
+  else if (name === "cone") coneScene(t);
+  else if (name === "bills") billsScene(t);
+  else if (name === "dm") dmScene(t);
+  else if (name === "promo") promoScene(t);
+  else if (name === "morning") morningScene(t);
+  else if (name === "door") doorScene(t);
+  else { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); }
+}
+window.render = function (realT) {
+  const t = toDesign(realT); RT = realT; FRAME = Math.round(realT * 30);
+  const k = sceneAt(t), [name, s0] = SC[k], u = t - s0;
+  ctx.save(); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+  const z = 1.02 + u * .01, [sx, sy] = shake(t);
+  ctx.save(); ctx.translate(540 + Math.sin(RT * .7) * 6 + sx, 960 + Math.cos(RT * .6) * 6 + sy); ctx.scale(z, z); ctx.translate(-540, -960);
+  drawScene(name, t);
+  ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = "soft-light"; const gr = ctx.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, "rgba(40,90,140,.5)"); gr.addColorStop(1, "rgba(255,140,60,.35)"); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); ctx.restore();
+  const v = ctx.createRadialGradient(540, 960, 450, 540, 960, 1300); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.75)");
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  if (k > 0 && u < .12) { ctx.fillStyle = `rgba(0,0,0,${1 - u / .12})`; ctx.fillRect(0, 0, W, H); }
+  captions(t); dialog(t);
+  endCard(t);
+  ctx.restore();
+  const ox = Math.floor(rnd(FRAME) * 256), oy = Math.floor(rnd(FRAME + 7) * 256);
+  ctx.save(); ctx.translate(-ox, -oy); ctx.fillStyle = ctx.createPattern(grain, "repeat"); ctx.fillRect(ox, oy, W, H); ctx.restore();
+  const a = prog(realT, REAL_DURATION - .35, REAL_DURATION);
+  if (a > 0) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, W, H); }
+};
+function load(k, src) { return new Promise(r => { const i = new Image(); i.onload = () => { IMG[k] = i; r(); }; i.onerror = () => r(); i.src = src; }); }
+window.ready = (async () => {
+  await Promise.all([
+    load("icon", "../_24hcut-logo/24hcut-icon.png"),
+    document.fonts.load('300 50px "Outfit"'), document.fonts.load('800 50px "Outfit"'), document.fonts.load('900 50px "Outfit"'),
+    document.fonts.load('600 50px "Figtree"'), document.fonts.load('700 50px "Figtree"'), document.fonts.load('900 50px "Figtree"'),
+    document.fonts.load('50px "Noto Color Emoji"', "🙏"),
+  ]);
+  await document.fonts.ready;
+  grain = document.createElement("canvas"); grain.width = grain.height = 256;
+  const g = grain.getContext("2d"), id = g.createImageData(256, 256);
+  for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 22; }
+  g.putImageData(id, 0, 0);
+  render(0); return true;
+})();
+if (!navigator.webdriver) { window.ready.then(() => { const s = performance.now(); (function loop() { render(((performance.now() - s) / 1000) % REAL_DURATION); requestAnimationFrame(loop); })(); }); }
+</script>
+</body>
+</html>
