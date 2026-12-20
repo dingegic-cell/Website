@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+</head><body>
+<canvas id="c" width="1440" height="2560"></canvas>
+<script>
+const W = 1080, H = 1920;
+const ctx = document.getElementById('c').getContext('2d');
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const easeOut = x => 1 - Math.pow(1 - clamp(x), 3);
+const lerp = (a, b, t) => a + (b - a) * t;
+const fadeIn = (t, s, d) => ease((t - s) / d);
+const fadeInOut = (t, s, d, e, d2) => fadeIn(t, s, d) * (1 - fadeIn(t, e, d2));
+function gold(x0, y0, x1, y1) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, '#7a5a22'); g.addColorStop(.3, '#f3d98f'); g.addColorStop(.5, '#c99a45'); g.addColorStop(.75, '#5e4216'); g.addColorStop(1, '#b8893a');
+  return g;
+}
+function text(str, x, y, font, color, alpha, glow) {
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 30; }
+  ctx.fillStyle = color; ctx.fillText(str, x, y); ctx.restore();
+}
+function star8(x, y, r, rot) { ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + rot; const rr = i % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); }
+function fitText(str, x, y, size, maxW, family, weight, color, alpha, glow) {
+  ctx.font = `${weight} ${size}px ${family}`; const w = ctx.measureText(str).width; if (w > maxW) size = Math.floor(size * maxW / w);
+  text(str, x, y, `${weight} ${size}px ${family}`, color, alpha, glow); }
+const backOut = x => { x = clamp(x); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const EMO = s => `${s}px "Noto Color Emoji"`;
+function emoji(e, x, y, size, a) { if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#000'; ctx.font = EMO(size); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e, x, y); ctx.restore(); }
+function burst(x, y, k, seed, n = 26, dist = 160, col = '255,226,150') {
+  if (k <= 0 || k >= 1) return; const r = rng(seed); ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) { const a = r() * 6.283, d = dist * (.4 + .6 * r()) * easeOut(k), s = 2 + r() * 4;
+    ctx.fillStyle = `rgba(${col},${1 - k})`; ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, s * (1 - k * .5), 0, 6.283); ctx.fill(); }
+  ctx.restore(); }
+
+// ---------- timeline ----------
+const S1 = 2.4, S2 = 9.4, S3 = 15.6, S4 = 23.0, CTA = 28.6, DURATION = 33.6;
+const STEPS = 9, stepT = i => S1 + .5 + i * .28;
+
+const R0 = rng(5);
+const STARS = Array.from({ length: 150 }, () => ({ x: R0() * W, y: R0() * H, r: .6 + R0() * 2, ph: R0() * 6.28 }));
+function drawBg(t) {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#04140e'); g.addColorStop(.55, '#0d3526'); g.addColorStop(1, '#03110c');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.strokeStyle = 'rgba(232,199,122,.045)'; ctx.lineWidth = 2;
+  for (let y = -120; y < H + 120; y += 120) for (let x = (Math.round(y / 120) % 2) * 60 - 60; x < W + 120; x += 120) { star8(x, y + (t * 5) % 120, 34, Math.PI / 8); ctx.stroke(); }
+  ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const s of STARS) { ctx.fillStyle = `rgba(255,240,210,${.25 + .3 * Math.sin(t * 2 + s.ph)})`; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill(); }
+  ctx.restore();
+}
+function card(x, y, w, h, a, sc) {
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.scale(sc, sc);
+  ctx.fillStyle = 'rgba(8,34,25,.88)'; ctx.shadowColor = 'rgba(243,217,143,.35)'; ctx.shadowBlur = 24;
+  ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 26); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = gold(-w / 2, 0, w / 2, 0); ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore();
+}
+const source = (s, y, a) => text(s, 540, y, '600 34px "Cormorant Garamond"', '#E8C77A', a);
+const pop = (t, s) => backOut((t - s) / .45);
+function popText(str, y, font, col, a, p, glow) { if (p <= 0 || a <= 0) return; ctx.save(); ctx.globalAlpha = a * clamp(p); ctx.translate(540, y); ctx.scale(p, p); text(str, 0, 0, font, col, 1, glow); ctx.restore(); }
+function flower(x, y, s, a, rot) {
+  if (s <= 0) return; ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+  ctx.strokeStyle = 'rgba(140,190,120,.8)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 46); ctx.stroke();
+  ctx.fillStyle = gold(-20, -20, 20, 20); for (let i = 0; i < 6; i++) { ctx.rotate(6.283 / 6); ctx.beginPath(); ctx.ellipse(0, -14, 8, 15, 0, 0, 6.283); ctx.fill(); }
+  ctx.fillStyle = '#fff6d8'; ctx.beginPath(); ctx.arc(0, 0, 7, 0, 6.283); ctx.fill(); ctx.restore();
+}
+
+// ---------- scene 1: the walk + garden ----------
+const pathPt = k => ({ x: 540 + Math.sin(k * 5.5) * 110 * (1 - k * .5), y: lerp(1380, 720, k) });
+const FL = (() => { const r = rng(11), a = []; for (let i = 0; i < 30; i++) { const k = r(), side = r() < .5 ? -1 : 1, p = pathPt(k); a.push({ x: p.x + side * (140 + r() * 240), y: p.y + (r() - .5) * 60, k, s: .7 + r() * .7, rot: (r() - .5) * .5 }); } return a; })();
+function scene1(t) {
+  const a = fadeInOut(t, S1, .3, S2 - .3, .3); if (a <= 0) return;
+  popText('Du besuchst einen Kranken …', 300, '700 72px "Cormorant Garamond"', '#F5EFE3', a, pop(t, S1));
+  // house
+  emoji('🏠', 540, 610, 150, a * fadeIn(t, S1 + .2, .3));
+  // garden of light
+  const gk = clamp((t - S1 - .6) / 3.2);
+  const gl = fadeIn(t, S1 + 2.6, .8);
+  if (gl > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(540, 1050, 60, 540, 1050, 560);
+    g.addColorStop(0, `rgba(255,226,150,${.28 * gl * a})`); g.addColorStop(1, 'rgba(255,226,150,0)'); ctx.fillStyle = g; ctx.fillRect(0, 450, W, 1200); ctx.restore(); }
+  FL.forEach((f, i) => { const s = backOut((gk - f.k * .8) / .25); flower(f.x, f.y, s * f.s, a * clamp(s), f.rot + Math.sin(t * 2 + i) * .08); });
+  // footsteps
+  for (let i = 0; i < STEPS; i++) { const st = stepT(i), k = (i + .5) / STEPS, p = pathPt(k), side = i % 2 ? 1 : -1, sa = fadeIn(t, st, .15);
+    if (sa <= 0) continue; ctx.save(); ctx.globalAlpha = a * sa; ctx.translate(p.x + side * 22, p.y); ctx.fillStyle = '#F3D98F'; ctx.shadowColor = '#ffe39a'; ctx.shadowBlur = 18;
+    ctx.beginPath(); ctx.ellipse(0, 0, 13, 22, 0, 0, 6.283); ctx.fill(); ctx.beginPath(); ctx.arc(0, -30, 8, 0, 6.283); ctx.fill(); ctx.restore(); }
+  text('Solange du bei ihm bist,', 540, 1530, 'italic 600 54px "Cormorant Garamond"', '#F5EFE3', a * fadeIn(t, S1 + 3.2, .3));
+  popText('bist du in den Gärten des Paradieses. 🌷', 1615, '700 60px "Cormorant Garamond"', '#F3D98F', a, pop(t, S1 + 3.8), 'rgba(243,217,143,.6)');
+  source('Ṣaḥīḥ Muslim 2568', 1710, a * fadeIn(t, S1 + 4.4, .3));
+}
+// ---------- scene 2: 70,000 angels as light ----------
+const PT = (() => { const r = rng(21); return Array.from({ length: 260 }, () => ({ a: r() * 6.283, d: 300 + r() * 500, sp: .5 + r(), s: 1.5 + r() * 3, ph: r() * 6 })); })();
+function scene2(t) {
+  const a = fadeInOut(t, S2, .3, S3 - .3, .3); if (a <= 0) return;
+  popText('Und dann …', 300, 'italic 600 60px "Cormorant Garamond"', '#F5EFE3', a, pop(t, S2));
+  const k = easeOut((t - S2 - .4) / 1.8);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  PT.forEach((p, i) => { if (i / PT.length > k) return; const d = p.d * (1 - .25 * Math.sin(t * p.sp + p.ph)), x = 540 + Math.cos(p.a + t * .15 * p.sp) * d, y = 700 + Math.sin(p.a + t * .15 * p.sp) * d * .7;
+    ctx.fillStyle = `rgba(255,240,200,${a * .8})`; ctx.beginPath(); ctx.arc(x, y, p.s, 0, 6.283); ctx.fill(); });
+  const g = ctx.createRadialGradient(540, 700, 20, 540, 700, 360); g.addColorStop(0, `rgba(255,230,160,${.35 * a * k})`); g.addColorStop(1, 'rgba(255,230,160,0)'); ctx.fillStyle = g; ctx.fillRect(140, 300, 800, 800);
+  ctx.restore();
+  const n = Math.round(70000 * k);
+  popText(n.toLocaleString('de-DE'), 680, '700 170px Amiri', '#F3D98F', a, pop(t, S2 + .4), 'rgba(255,226,150,.9)');
+  text('Engel beten für dich.', 540, 810, '700 62px "Cormorant Garamond"', '#F5EFE3', a * fadeIn(t, S2 + 1.6, .3), 'rgba(243,217,143,.4)');
+  const c1 = pop(t, S2 + 2.4), c2 = pop(t, S2 + 3.0);
+  if (c1 > 0) { card(540, 1180, 900, 110, a * clamp(c1), c1); emoji('🌅', 150, 1182, 54 * c1, a * clamp(c1));
+    text('Morgens besucht → bis zum Abend', 570, 1184, `700 ${46 * c1}px "Cormorant Garamond"`, '#F5EFE3', a * clamp(c1)); }
+  if (c2 > 0) { card(540, 1310, 900, 110, a * clamp(c2), c2); emoji('🌙', 150, 1312, 54 * c2, a * clamp(c2));
+    text('Abends besucht → bis zum Morgen', 570, 1314, `700 ${46 * c2}px "Cormorant Garamond"`, '#F5EFE3', a * clamp(c2)); }
+  text('… und dir gehört ein Garten im Paradies.', 540, 1450, 'italic 600 50px "Cormorant Garamond"', '#F3D98F', a * fadeIn(t, S2 + 3.7, .3));
+  source('Tirmidhī 969 · ṣaḥīḥ', 1540, a * fadeIn(t, S2 + 4.0, .3));
+}
+// ---------- scene 3: hadith qudsi ----------
+function scene3(t) {
+  const a = fadeInOut(t, S3, .3, S4 - .3, .3); if (a <= 0) return;
+  text('Am Tag der Auferstehung sagt Allah:', 540, 330, 'italic 600 52px "Cormorant Garamond"', '#F5EFE3', a * fadeIn(t, S3, .3));
+  const L = [
+    [S3 + .6, 520, '„O Sohn Adams,', '#F3D98F', 70], [S3 + .9, 610, 'Ich war krank,', '#F3D98F', 70], [S3 + 1.2, 700, 'und du hast Mich nicht besucht.“', '#F3D98F', 64],
+    [S3 + 2.4, 860, 'Er sagt: „O Herr, wie soll ich Dich', '#F5EFE3', 50], [S3 + 2.6, 925, 'besuchen? Du bist der Herr der Welten.“', '#F5EFE3', 50],
+    [S3 + 3.8, 1090, '„Wusstest du nicht, dass Mein Diener', '#F5EFE3', 54], [S3 + 4.0, 1160, 'krank war – und du ihn nicht besucht hast?', '#F5EFE3', 54]];
+  L.forEach(([s, y, str, col, fs]) => fitText(str, 540, y, fs, 980, '"Cormorant Garamond"', 700, col, a * fadeIn(t, s, .3), col === '#F3D98F' ? 'rgba(243,217,143,.5)' : null));
+  const p = pop(t, S3 + 5.2);
+  if (p > 0) { card(540, 1360, 960, 200, a * clamp(p), p);
+    ctx.save(); ctx.globalAlpha = a * clamp(p); ctx.translate(540, 1360); ctx.scale(p, p);
+    text('Hättest du ihn besucht,', 0, -36, '700 62px "Cormorant Garamond"', '#F5EFE3', 1);
+    text('hättest du Mich bei ihm gefunden.“', 0, 40, '700 62px "Cormorant Garamond"', '#F3D98F', 1, 'rgba(243,217,143,.7)'); ctx.restore(); }
+  burst(540, 1360, (t - S3 - 5.2) / .9, 31, 44, 480);
+  source('Ṣaḥīḥ Muslim 2569 · Ḥadīth Qudsī', 1530, a * fadeIn(t, S3 + 5.7, .3));
+}
+// ---------- scene 4: what to say ----------
+function scene4(t) {
+  const a = fadeInOut(t, S4, .3, CTA - .3, .3); if (a <= 0) return;
+  popText('Was du ihm sagen kannst:', 380, 'italic 600 60px "Cormorant Garamond"', '#F5EFE3', a, pop(t, S4));
+  popText('لَا بَأْسَ طَهُورٌ إِنْ شَاءَ اللَّهُ', 620, '700 104px Amiri', '#F3D98F', a, pop(t, S4 + .5), 'rgba(255,230,160,.9)');
+  burst(540, 620, (t - S4 - .5) / .8, 41, 40, 420);
+  text('Lā baʾsa, ṭahūrun in shāʾa-llāh', 540, 780, 'italic 600 56px "Cormorant Garamond"', '#E8C77A', a * fadeIn(t, S4 + 1.1, .3));
+  text('„Keine Sorge – es ist eine Reinigung,', 540, 900, '700 60px "Cormorant Garamond"', '#F5EFE3', a * fadeIn(t, S4 + 1.6, .3));
+  text('so Allah will.“', 540, 975, '700 60px "Cormorant Garamond"', '#F5EFE3', a * fadeIn(t, S4 + 1.8, .3));
+  text('Krankheit wäscht Sünden ab. 🤍', 540, 1110, 'italic 600 50px "Cormorant Garamond"', '#F3D98F', a * fadeIn(t, S4 + 2.6, .3));
+  source('Ṣaḥīḥ al-Bukhārī 3616', 1210, a * fadeIn(t, S4 + 2.9, .3));
+}
+
+// ---------- main ----------
+function drawScene(t) {
+  drawBg(t);
+  ctx.fillStyle = 'rgba(232,199,122,.18)'; ctx.fillRect(0, 0, W, 8); ctx.fillStyle = gold(0, 0, W, 0); ctx.fillRect(0, 0, W * clamp(t / DURATION), 8);
+  text('S E E L E N P R O V I A N T', W / 2, 62, '600 26px "Cormorant Garamond"', 'rgba(232,199,122,.8)', 1);
+  const ho = fadeIn(t, S1 - .35, .3), hp = backOut(t / .4);
+  if (ho < 1) {
+    emoji('🌡️', 540, 560, 150 * Math.max(.01, hp), 1 - ho);
+    ctx.save(); ctx.globalAlpha = 1 - ho; ctx.translate(540, 820); ctx.scale(Math.max(.01, hp), Math.max(.01, hp));
+    text('Kennst du jemanden,', 0, -60, '700 86px "Cormorant Garamond"', '#F5EFE3', 1);
+    text('der gerade krank ist?', 0, 40, '700 86px "Cormorant Garamond"', '#F3D98F', 1, 'rgba(243,217,143,.6)'); ctx.restore();
+    popText('Dann hör gut zu.', 1000, 'italic 600 58px "Cormorant Garamond"', '#F5EFE3', 1 - ho, backOut((t - .9) / .4));
+  }
+  scene1(t); scene2(t); scene3(t); scene4(t);
+  const ca = fadeIn(t, CTA, .35);
+  if (ca > 0) {
+    const p = backOut((t - CTA) / .45);
+    ctx.save(); ctx.globalAlpha = ca; ctx.translate(540, 640); ctx.scale(p, p);
+    text('Besuch ihn diese Woche.', 0, -60, '700 80px "Cormorant Garamond"', '#F5EFE3', 1);
+    text('Oder ruf ihn wenigstens an.', 0, 40, '700 70px "Cormorant Garamond"', '#F3D98F', 1, 'rgba(243,217,143,.6)'); ctx.restore();
+    const pulse = 1 + .05 * Math.sin((t - CTA) * 6), bp = backOut((t - CTA - .8) / .4);
+    if (bp > 0) { ctx.save(); ctx.translate(540, 870); ctx.scale(pulse * bp, pulse * bp); ctx.fillStyle = gold(-260, 0, 260, 0); ctx.beginPath(); ctx.roundRect(-250, -50, 500, 100, 50); ctx.fill(); ctx.restore();
+      ctx.save(); ctx.translate(540, 870); ctx.scale(pulse * bp, pulse * bp); ctx.fillStyle = '#000'; ctx.font = EMO(46); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('📤', -150, 2); ctx.restore();
+      text('Jetzt teilen', 570, 872, '700 50px "Cormorant Garamond"', '#0b2a1d', clamp(bp)); }
+    text('Schick es jemandem, der krank ist –', 540, 1020, 'italic 500 46px "Cormorant Garamond"', 'rgba(245,239,227,.9)', fadeIn(t, CTA + 1.4, .3));
+    text('und sag ihm: Ṭahūr, in shāʾa-llāh. 🤍', 540, 1085, 'italic 600 46px "Cormorant Garamond"', '#F3D98F', fadeIn(t, CTA + 1.7, .3));
+  }
+  const v = ctx.createRadialGradient(W / 2, H / 2, 500, W / 2, H / 2, 1200);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.45)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  const fo = fadeIn(t, DURATION - .45, .45); if (fo > 0) { ctx.fillStyle = `rgba(0,0,0,${fo})`; ctx.fillRect(0, 0, W, H); }
+}
+window.DURATION = DURATION;
+window.HITS = [S1, S1 + 3.8, S2, S2 + 2.4, S2 + 3.0, S3, S3 + .6, S4, CTA];
+window.FORMS = [S3 + 5.2];
+window.CHECKS = [];
+window.draw = t => { ctx.setTransform(4 / 3, 0, 0, 4 / 3, 0, 0); drawScene(t); };
+</script>
+</body></html>
