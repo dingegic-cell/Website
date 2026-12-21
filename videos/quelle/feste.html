@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+</head><body>
+<canvas id="c" width="1440" height="2560"></canvas>
+<script>
+const W = 1080, H = 1920;
+const ctx = document.getElementById('c').getContext('2d');
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const easeOut = x => 1 - Math.pow(1 - clamp(x), 3);
+const lerp = (a, b, t) => a + (b - a) * t;
+const fadeIn = (t, s, d) => ease((t - s) / d);
+const fadeInOut = (t, s, d, e, d2) => fadeIn(t, s, d) * (1 - fadeIn(t, e, d2));
+function gold(x0, y0, x1, y1) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, '#7a5a22'); g.addColorStop(.3, '#f3d98f'); g.addColorStop(.5, '#c99a45'); g.addColorStop(.75, '#5e4216'); g.addColorStop(1, '#b8893a');
+  return g;
+}
+function text(str, x, y, font, color, alpha, glow) {
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 30; }
+  ctx.fillStyle = color; ctx.fillText(str, x, y); ctx.restore();
+}
+function star8(x, y, r, rot) { ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + rot; const rr = i % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); }
+function fitText(str, x, y, size, maxW, family, weight, color, alpha, glow) {
+  ctx.font = `${weight} ${size}px ${family}`; const w = ctx.measureText(str).width; if (w > maxW) size = Math.floor(size * maxW / w);
+  text(str, x, y, `${weight} ${size}px ${family}`, color, alpha, glow); }
+const backOut = x => { x = clamp(x); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const EMO = s => `${s}px "Noto Color Emoji"`;
+function emoji(e, x, y, size, a) { if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#000'; ctx.font = EMO(size); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e, x, y); ctx.restore(); }
+function burst(x, y, k, seed, n = 26, dist = 160, col = '255,226,150') {
+  if (k <= 0 || k >= 1) return; const r = rng(seed); ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) { const a = r() * 6.283, d = dist * (.4 + .6 * r()) * easeOut(k), s = 2 + r() * 4;
+    ctx.fillStyle = `rgba(${col},${1 - k})`; ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, s * (1 - k * .5), 0, 6.283); ctx.fill(); }
+  ctx.restore(); }
+
+const R0 = rng(5);
+const STARS = Array.from({ length: 150 }, () => ({ x: R0() * W, y: R0() * H, r: .6 + R0() * 2, ph: R0() * 6.28 }));
+function drawBg(t) {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#04140e'); g.addColorStop(.55, '#0d3526'); g.addColorStop(1, '#03110c');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.strokeStyle = 'rgba(232,199,122,.045)'; ctx.lineWidth = 2;
+  for (let y = -120; y < H + 120; y += 120) for (let x = (Math.round(y / 120) % 2) * 60 - 60; x < W + 120; x += 120) { star8(x, y + (t * 5) % 120, 34, Math.PI / 8); ctx.stroke(); }
+  ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const s of STARS) { ctx.fillStyle = `rgba(255,240,210,${.25 + .3 * Math.sin(t * 2 + s.ph)})`; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill(); }
+  ctx.restore();
+}
+function card(x, y, w, h, a, sc) {
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.scale(sc, sc);
+  ctx.fillStyle = 'rgba(8,34,25,.88)'; ctx.shadowColor = 'rgba(243,217,143,.35)'; ctx.shadowBlur = 24;
+  ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 26); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = gold(-w / 2, 0, w / 2, 0); ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore();
+}
+const source = (s, y, a) => text(s, 540, y, '600 34px "Cormorant Garamond"', '#E8C77A', a);
+const pop = (t, s) => backOut((t - s) / .45);
+function popText(str, y, font, col, a, p, glow) { if (p <= 0 || a <= 0) return; ctx.save(); ctx.globalAlpha = a * clamp(p); ctx.translate(540, y); ctx.scale(p, p); text(str, 0, 0, font, col, 1, glow); ctx.restore(); }
+const S1 = 2.6, S2 = 9.8, S3 = 16.4, S4 = 21.6, CTA = 28.6, DURATION = 33.6;
+const LIST = [[false, 'Nicht mitfeiern'], [false, 'Nicht gratulieren'], [true, 'Freundlich & respektvoll bleiben'], [true, 'Freu dich auf Ramadan & Eid']];
+const LT = i => S4 + 1.0 + i * .7;
+const CHECKS = LIST.map((_, i) => LT(i) + .3);
+const F = '"Cormorant Garamond"';
+function mark(x, y, ok, k, a) {
+  if (k <= 0) return; ctx.save(); ctx.globalAlpha = a * clamp(k); ctx.translate(x, y); ctx.scale(k, k);
+  ctx.fillStyle = ok ? gold(-28, 0, 28, 0) : 'rgba(245,239,227,.18)'; ctx.beginPath(); ctx.arc(0, 0, 30, 0, 6.283); ctx.fill();
+  ctx.strokeStyle = ok ? '#0b2a1d' : '#F5EFE3'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath();
+  if (ok) { ctx.moveTo(-12, 1); ctx.lineTo(-3, 10); ctx.lineTo(13, -9); } else { ctx.moveTo(-10, -10); ctx.lineTo(10, 10); ctx.moveTo(10, -10); ctx.lineTo(-10, 10); }
+  ctx.stroke(); ctx.restore();
+}
+function scene1(t) {
+  const a = fadeInOut(t, S1, .3, S2 - .3, .3); if (a <= 0) return;
+  popText('Was wird an Weihnachten gefeiert?', 300, `700 62px ${F}`, '#F5EFE3', a, pop(t, S1));
+  const p = pop(t, S1 + .5);
+  if (p > 0) { card(540, 460, 880, 130, a * clamp(p), p); text('Die Geburt des „Sohnes Gottes“.', 540, 463, `700 ${58 * p}px ${F}`, '#F5EFE3', a * clamp(p)); }
+  text('Aber Allah sagt:', 540, 620, `italic 600 54px ${F}`, '#F3D98F', a * fadeIn(t, S1 + 1.4, .3));
+  popText('لَمْ يَلِدْ وَلَمْ يُولَدْ', 800, '700 130px Amiri', '#F3D98F', a, pop(t, S1 + 1.9), 'rgba(255,230,160,.9)');
+  burst(540, 800, (t - S1 - 1.9) / .8, 81, 40, 420);
+  text('Lam yalid wa lam yūlad', 540, 960, `italic 600 52px ${F}`, '#E8C77A', a * fadeIn(t, S1 + 2.5, .3));
+  text('„Er zeugt nicht und wurde nicht gezeugt.“', 540, 1050, `700 58px ${F}`, '#F5EFE3', a * fadeIn(t, S1 + 2.9, .3), 'rgba(243,217,143,.4)');
+  text('Sūrat al-Ikhlāṣ 112:3', 540, 1130, `600 34px ${F}`, '#E8C77A', a * fadeIn(t, S1 + 3.2, .3));
+  text('ʿĪsā ist für uns ein großer Prophet –', 540, 1290, `italic 600 50px ${F}`, '#F5EFE3', a * fadeIn(t, S1 + 4.2, .3));
+  text('aber nicht Gottes Sohn.', 540, 1360, `700 56px ${F}`, '#F3D98F', a * fadeIn(t, S1 + 4.6, .3), 'rgba(243,217,143,.5)');
+}
+function scene2(t) {
+  const a = fadeInOut(t, S2, .3, S3 - .3, .3); if (a <= 0) return;
+  popText('Als der Prophet ﷺ nach Medina kam,', 300, `italic 600 52px ${F}`, '#F5EFE3', a, pop(t, S2));
+  text('hatten die Leute dort zwei Festtage.', 540, 370, `italic 600 52px ${F}`, '#F5EFE3', a * fadeIn(t, S2 + .4, .3));
+  text('Er sagte:', 540, 480, `600 48px ${F}`, '#F5EFE3', a * fadeIn(t, S2 + 1.0, .3));
+  text('„Allah hat sie euch durch', 540, 570, `700 62px ${F}`, '#F3D98F', a * fadeIn(t, S2 + 1.3, .3), 'rgba(243,217,143,.5)');
+  text('zwei bessere ersetzt.“', 540, 645, `700 62px ${F}`, '#F3D98F', a * fadeIn(t, S2 + 1.6, .3), 'rgba(243,217,143,.5)');
+  [['Eid al-Fiṭr', 'عيد الفطر', 290], ['Eid al-Aḍḥā', 'عيد الأضحى', 790]].forEach(([l, ar, x], i) => {
+    const p = pop(t, S2 + 2.4 + i * .3); if (p <= 0) return;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x, 860, 10, x, 860, 260); g.addColorStop(0, `rgba(255,230,160,${.35 * a * clamp(p)})`); g.addColorStop(1, 'rgba(255,230,160,0)'); ctx.fillStyle = g; ctx.fillRect(x - 270, 600, 540, 520); ctx.restore();
+    card(x, 860, 430, 240, a * clamp(p), p);
+    text(ar, x, 830, `700 ${70 * p}px Amiri`, '#F3D98F', a * clamp(p), 'rgba(255,226,150,.7)');
+    text(l, x, 920, `700 ${52 * p}px ${F}`, '#F5EFE3', a * clamp(p));
+    burst(x, 860, (t - S2 - 2.4 - i * .3) / .7, 90 + i, 26, 260); });
+  text('Abū Dāwūd 1134 · Nasāʾī 1556 · ṣaḥīḥ', 540, 1060, `600 34px ${F}`, '#E8C77A', a * fadeIn(t, S2 + 3.2, .3));
+  popText('Das sind unsere Feste. 🌙', 1220, `700 70px ${F}`, '#F3D98F', a, pop(t, S2 + 3.9), 'rgba(243,217,143,.6)');
+  text('Weihnachten und Silvester gehören nicht dazu.', 540, 1320, `italic 600 48px ${F}`, '#F5EFE3', a * fadeIn(t, S2 + 4.6, .3));
+}
+function scene3(t) {
+  const a = fadeInOut(t, S3, .3, S4 - .3, .3); if (a <= 0) return;
+  popText('Der Prophet ﷺ sagte:', 380, `italic 600 56px ${F}`, '#F5EFE3', a, pop(t, S3));
+  const p = pop(t, S3 + .6);
+  if (p > 0) { card(540, 620, 940, 260, a * clamp(p), p); ctx.save(); ctx.globalAlpha = a * clamp(p); ctx.translate(540, 620); ctx.scale(p, p);
+    text('„Wer ein Volk nachahmt,', 0, -40, `700 70px ${F}`, '#F5EFE3', 1); text('der gehört zu ihnen.“', 0, 50, `700 70px ${F}`, '#F3D98F', 1, 'rgba(243,217,143,.7)'); ctx.restore(); }
+  burst(540, 620, (t - S3 - .6) / .9, 95, 44, 480);
+  text('Abū Dāwūd 4031 · ḥasan', 540, 820, `600 34px ${F}`, '#E8C77A', a * fadeIn(t, S3 + 1.4, .3));
+  text('Mitfeiern und gratulieren heißt:', 540, 980, `italic 600 52px ${F}`, '#F5EFE3', a * fadeIn(t, S3 + 2.2, .3));
+  text('ihr Fest zu deinem machen.', 540, 1060, `700 60px ${F}`, '#F3D98F', a * fadeIn(t, S3 + 2.7, .3), 'rgba(243,217,143,.5)');
+}
+function scene4(t) {
+  const a = fadeInOut(t, S4, .3, CTA - .3, .3); if (a <= 0) return;
+  popText('Was heißt das für dich?', 330, `700 72px ${F}`, '#F3D98F', a, pop(t, S4), 'rgba(243,217,143,.5)');
+  LIST.forEach(([ok, l], i) => {
+    const k = easeOut((t - LT(i)) / .35); if (k <= 0) return; const y = 520 + i * 140, x = 540 + (1 - k) * 300;
+    card(x, y, 900, 112, a * k, 1);
+    ctx.save(); ctx.globalAlpha = a * k; ctx.font = `700 48px ${F}`; ctx.fillStyle = ok ? '#F3D98F' : '#F5EFE3'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText(l, x - 360, y + 3); ctx.restore();
+    mark(x - 400, y, ok, backOut((t - CHECKS[i]) / .35), a);
+  });
+  text('„Allah verbietet euch nicht, gütig und gerecht', 540, 1140, `italic 500 42px ${F}`, 'rgba(245,239,227,.9)', a * fadeIn(t, LT(3) + .7, .3));
+  text('zu denen zu sein, die nicht gegen euch kämpfen …“', 540, 1195, `italic 500 42px ${F}`, 'rgba(245,239,227,.9)', a * fadeIn(t, LT(3) + .9, .3));
+  text('Sūrat al-Mumtaḥana 60:8', 540, 1265, `600 34px ${F}`, '#E8C77A', a * fadeIn(t, LT(3) + 1.1, .3));
+}
+function drawScene(t) {
+  drawBg(t);
+  ctx.fillStyle = 'rgba(232,199,122,.18)'; ctx.fillRect(0, 0, W, 8); ctx.fillStyle = gold(0, 0, W, 0); ctx.fillRect(0, 0, W * clamp(t / DURATION), 8);
+  text('S E E L E N P R O V I A N T', W / 2, 62, `600 26px ${F}`, 'rgba(232,199,122,.8)', 1);
+  const ho = fadeIn(t, S1 - .35, .3), hp = backOut(t / .4);
+  if (ho < 1) {
+    emoji('🎄', 400, 560, 130 * Math.max(.01, hp), 1 - ho); emoji('🎆', 680, 560, 130 * Math.max(.01, backOut((t - .2) / .4)), 1 - ho);
+    ctx.save(); ctx.globalAlpha = 1 - ho; ctx.translate(540, 820); ctx.scale(Math.max(.01, hp), Math.max(.01, hp));
+    text('Alle wünschen gerade', 0, -60, `700 84px ${F}`, '#F5EFE3', 1);
+    text('„Frohe Feiertage“ …', 0, 40, `700 84px ${F}`, '#F3D98F', 1, 'rgba(243,217,143,.6)'); ctx.restore();
+    popText('Sollst du mitmachen?', 1010, `italic 600 62px ${F}`, '#F5EFE3', 1 - ho, backOut((t - 1.0) / .4));
+  }
+  scene1(t); scene2(t); scene3(t); scene4(t);
+  const ca = fadeIn(t, CTA, .35);
+  if (ca > 0) {
+    const p = backOut((t - CTA) / .45);
+    ctx.save(); ctx.globalAlpha = ca; ctx.translate(540, 620); ctx.scale(p, p);
+    text('Bleib freundlich –', 0, -60, `700 84px ${F}`, '#F5EFE3', 1);
+    text('aber bleib bei deinen Festen.', 0, 40, `700 72px ${F}`, '#F3D98F', 1, 'rgba(243,217,143,.6)'); ctx.restore();
+    text('Ramadan kommt bald. 🌙', 540, 790, `italic 600 56px ${F}`, '#F5EFE3', fadeIn(t, CTA + .7, .3));
+    const pulse = 1 + .05 * Math.sin((t - CTA) * 6), bp = backOut((t - CTA - 1.2) / .4);
+    if (bp > 0) { ctx.save(); ctx.translate(540, 940); ctx.scale(pulse * bp, pulse * bp); ctx.fillStyle = gold(-260, 0, 260, 0); ctx.beginPath(); ctx.roundRect(-250, -50, 500, 100, 50); ctx.fill(); ctx.restore();
+      ctx.save(); ctx.translate(540, 940); ctx.scale(pulse * bp, pulse * bp); ctx.fillStyle = '#000'; ctx.font = EMO(46); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('📤', -150, 2); ctx.restore();
+      text('Jetzt teilen', 570, 942, `700 50px ${F}`, '#0b2a1d', clamp(bp)); }
+  }
+  const v = ctx.createRadialGradient(W / 2, H / 2, 500, W / 2, H / 2, 1200);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.45)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  const fo = fadeIn(t, DURATION - .45, .45); if (fo > 0) { ctx.fillStyle = `rgba(0,0,0,${fo})`; ctx.fillRect(0, 0, W, H); }
+}
+window.DURATION = DURATION;
+window.HITS = [S1, S1 + .5, S2, S2 + 2.4, S2 + 2.7, S3, S4, CTA];
+window.FORMS = [S1 + 1.9];
+window.CHECKS = CHECKS;
+window.draw = t => { ctx.setTransform(4 / 3, 0, 0, 4 / 3, 0, 0); drawScene(t); };
+</script>
+</body></html>
