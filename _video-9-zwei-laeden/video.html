@@ -17,7 +17,7 @@
 <script>
 /* "Zwei Läden. Gleiche Straße. Gleiche Pizza." Split screen: top = shop A (phone photo), bottom = shop B (10-second video).
    No faces (silhouettes only). All times are design times; timeline.js can warp them. */
-const W = 1080, H = 1920, HH = 960, DURATION = 19.5;
+const W = 1080, H = 1920, HH = 960, DURATION = 21.0;
 const cv = document.getElementById("c"), ctx = cv.getContext("2d");
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const prog = (t, a, b) => clamp((t - a) / (b - a));
@@ -269,12 +269,26 @@ function tenScene(t) {
 }
 function endScene(t) {
   ctx.fillStyle = "#050507"; ctx.fillRect(0, 0, W, H);
+  glow(540, 700, 700, "rgba(255,140,50,A)", .18);
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.globalAlpha = eOut(prog(t, 17.3, 17.7)); ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.font = F(48, 800); ctx.fillText("Nächstes Mal:", 540, 800);
-  ctx.fillStyle = "#fff"; ctx.font = F(92, 900, "Outfit"); ctx.fillText("Friseur", 540, 920); ctx.fillStyle = ACC_B; ctx.fillText("gegen Friseur.", 540, 1030);
-  ctx.globalAlpha = prog(t, 18.2, 18.6); ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.font = F(40, 700); ctx.fillText("@24hcut", 540, 1200);
-  ctx.globalAlpha = 1;
+  const p1 = eOut(prog(t, 17.3, 17.65)); ctx.save(); ctx.globalAlpha = p1; ctx.translate(0, (1 - p1) * 30);
+  ctx.fillStyle = "#fff"; ctx.font = F(96, 900, "Outfit"); ctx.fillText("Deine 10 Sekunden?", 540, 560); ctx.restore();
+  const p2 = eBack(prog(t, 17.9, 18.2)); if (p2 > 0) { ctx.save(); ctx.translate(540, 680); ctx.scale(p2, p2); ctx.fillStyle = ACC_B; ctx.font = F(110, 900, "Outfit"); ctx.fillText("Machen wir.", 0, 0); ctx.restore(); }
+  // offer card
+  const p3 = eOut(prog(t, 18.5, 18.9)); if (p3 > 0) {
+    ctx.save(); ctx.globalAlpha = p3; ctx.translate(540, 1010 + (1 - p3) * 60);
+    ctx.fillStyle = "rgba(255,255,255,.06)"; rr(-420, -170, 840, 340, 44); ctx.fill(); ctx.strokeStyle = "rgba(255,154,60,.5)"; ctx.lineWidth = 3; ctx.stroke();
+    if (IMG.icon) ctx.drawImage(IMG.icon, -380, -130, 120, 120);
+    ctx.textAlign = "left"; ctx.fillStyle = "#fff"; ctx.font = F(58, 900, "Outfit"); ctx.fillText("Dein Video", -230, -100); ctx.fillText("in 24 Stunden.", -230, -36);
+    ctx.fillStyle = "rgba(255,255,255,.65)"; ctx.font = F(36, 700); ctx.fillText("Sonst Geld zurück.", -230, 26);
+    ctx.textAlign = "center"; ctx.fillStyle = ACC_B; rr(-170, 70, 340, 76, 38); ctx.fill(); ctx.fillStyle = "#111"; ctx.font = F(44, 900, "Outfit"); ctx.fillText("ab 4,99 €", 0, 110);
+    ctx.restore();
+  }
+  const p4 = prog(t, 19.3, 19.7); ctx.globalAlpha = p4; ctx.fillStyle = "#fff"; ctx.font = F(54, 900, "Outfit"); ctx.fillText("@24hcut", 540, 1330);
+  ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.font = F(36, 700); ctx.fillText("Link in Bio", 540, 1400); ctx.globalAlpha = 1;
 }
+const IMG = {};
+function load(k, src) { return new Promise(r => { const i = new Image(); i.onload = () => { IMG[k] = i; r(); }; i.onerror = () => r(); i.src = src; }); }
 
 /* ---------- main ---------- */
 const WARP = (window.TIMELINE && window.TIMELINE.warp) || [[0, 0], [DURATION, DURATION]];
@@ -311,6 +325,7 @@ window.render = function (realT) {
 };
 window.ready = (async () => {
   await Promise.all([
+    load("icon", "../_24hcut-logo/24hcut-icon.png"),
     document.fonts.load('800 50px "Outfit"'), document.fonts.load('900 50px "Outfit"'),
     document.fonts.load('600 50px "Figtree"'), document.fonts.load('700 50px "Figtree"'), document.fonts.load('800 50px "Figtree"'), document.fonts.load('900 50px "Figtree"'),
     document.fonts.load('50px "Noto Color Emoji"', "🔥"),

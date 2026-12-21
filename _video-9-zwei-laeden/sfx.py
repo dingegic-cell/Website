@@ -3,7 +3,7 @@ Times are design times from video.html, warped by timeline.json if present."""
 import json, os, wave, numpy as np
 SR = 48000
 rng = np.random.default_rng(33)
-DESIGN_DUR = 19.5
+DESIGN_DUR = 21.0
 TL = json.load(open("timeline.json")) if os.path.exists("timeline.json") else {"total": DESIGN_DUR, "warp": [[0, 0], [DESIGN_DUR, DESIGN_DUR]]}
 DUR = TL["total"]
 def to_real(d):
@@ -85,7 +85,7 @@ add(12.0, whoosh(.6), .5); add(12.4, thump(), .5)                         # halv
 add(14.4, whoosh(.35), .4)
 for i in range(11): add(14.6 + i * .13, tick(), .6)                       # 0:00 -> 0:10
 add(15.9, hit(), 1.0)
-add(17.2, whoosh(.45), .4); add(18.2, thump(), .4)
+add(17.2, whoosh(.45), .4); add(17.9, hit(), .8); add(18.5, whoosh(.35), .35); add(18.55, thump(), .4); add(19.3, flick(), .5)
 
 mix = np.stack([L, R], 1)[: int(SR * DUR)]
 mix = mix / (np.abs(mix).max() + 1e-9) * .89
