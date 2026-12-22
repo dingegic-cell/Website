@@ -40,7 +40,7 @@ body{width:540px;height:960px;overflow:hidden;background:var(--paper);color:var(
 <div id="vign"></div><div id="grain"></div><div id="flash"></div>
 <div class="abs top tw"><span><b class="logo"><span class="a">ZWEI</span>LAND</b> · FOLGE 3 · ERGEBNIS #1</span></div>
 
-<div class="abs title" id="t0">Runde 1 ist<br><span class="hl">entschieden</span></div>
+<div class="abs title" id="t0">Wer gewinnt<br><span class="hl">Runde 1?</span></div>
 <div class="abs title" id="t1" style="font-size:38px">Abstimmung #1:<br><span class="hl">Einkommensteuer</span></div>
 <div class="abs title" id="t2">Das <span class="hl">Ergebnis</span></div>
 <div class="abs title" id="t3">Das <span class="hl">Schicksalsrad</span></div>
@@ -58,8 +58,8 @@ body{width:540px;height:960px;overflow:hidden;background:var(--paper);color:var(
 <svg class="abs" id="mapR" viewBox="0 0 740 1000"><path id="pR" fill="#17171B"/></svg>
 <div class="abs lab" id="labL" style="background:var(--red);left:82px;top:735px">LINKSLAND</div>
 <div class="abs lab" id="labR" style="background:var(--ink);left:334px;top:735px">RECHTSLAND</div>
-<div class="abs stamp" id="hk1" style="font-size:44px;left:40px;top:330px;width:200px;color:#2E9E5B;border-color:#2E9E5B">1:0</div>
-<div class="abs stamp" id="hk2" style="font-size:36px;left:300px;top:540px;width:200px">KNAPP!</div>
+<div class="abs stamp" id="hk1" style="font-size:80px;line-height:1;left:85px;top:500px;width:110px;padding:6px 0;color:#E0312B;border-color:#E0312B">?</div>
+<div class="abs stamp" id="hk2" style="font-size:80px;line-height:1;left:345px;top:500px;width:110px;padding:6px 0;color:#17171B;border-color:#17171B">?</div>
 <div id="bags"></div>
 <div class="abs stamp" id="kasse" style="font-size:30px;left:300px;top:340px;width:210px;color:#17171B;border-color:#17171B">KASSE: 0 €</div>
 
@@ -144,7 +144,7 @@ window.render=function(t){
  title('t10',S.t10,S.t11,t);title('t11',S.t11,S.t12,t);title('t12',S.t12,S.END+1,t);
  // Karten: Hook + Intro (0..8.5), Koffer-Szene (50..55), Ende (61.5..)
  let mo=0,ml={x:140,y:420,w:220,r:-4},mr={x:400,y:420,w:220,r:4};
- if(t<S.t2){mo=eo(seg(t,0,.35))*(1-seg(t,S.t2-.25,S.t2));if(t<S.t1){mr.x+=Math.sin(t*40)*(t>S.hk2&&t<S.hk2+.35?4:0)}}
+ if(t<S.t2){mo=eo(seg(t,0,.35))*(1-seg(t,S.t2-.25,S.t2));if(t<S.t1){const wl=Math.sin(t*7);ml.r+=wl*3*seg(t,S.hk1,S.hk1+.3);mr.r-=wl*3*seg(t,S.hk2,S.hk2+.3);}}
  else if(t>=S.t10&&t<S.t11){mo=eo(seg(t,S.t10,S.t10+.4))*(1-seg(t,S.t11-.25,S.t11));ml={x:130,y:400,w:200,r:-4};mr={x:410,y:400,w:200,r:4};}
  else if(t>=S.t12){mo=eo(seg(t,S.t12,S.t12+.4));ml={x:140,y:280,w:190,r:-4};mr={x:400,y:280,w:190,r:4};}
  place($('mapL'),ml.x,ml.y,ml.w,mo,ml.r);place($('mapR'),mr.x,mr.y,mr.w,mo,mr.r);
