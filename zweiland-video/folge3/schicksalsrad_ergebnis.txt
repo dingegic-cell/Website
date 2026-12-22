@@ -1,0 +1,4 @@
+Zeit: 2026-12-22T18:38:48
+Felder: 0-9 Volltreffer | 10-34 Erfolg | 35-64 Nichts passiert | 65-89 Nebenwirkung | 90-99 Desaster
+LINKSLAND (Option C): Zufallszahl 77 -> NEBENWIRKUNG
+RECHTSLAND (Option B): Zufallszahl 81 -> NEBENWIRKUNG
