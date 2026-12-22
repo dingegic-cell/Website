@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="fonts.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--paper:#F3EEE3;--red:#E0312B;--ink:#17171B;--yel:#FFD23F}
+body{width:540px;height:960px;overflow:hidden;background:var(--paper);color:var(--ink);font-family:Inter,sans-serif;position:relative}
+#grain{position:absolute;inset:-40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E");z-index:50;pointer-events:none}
+#vign{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 60%,rgba(60,40,10,.10) 100%);z-index:49}
+#flash{position:absolute;inset:0;background:#C7261F;opacity:0;z-index:48;pointer-events:none}
+.abs{position:absolute}
+.tw{font-family:'Special Elite',monospace;letter-spacing:1px}
+.top{top:56px;left:0;right:0;text-align:center;font-size:15px;z-index:20}
+.top>span{border:2px solid var(--ink);padding:6px 12px;background:var(--paper)}
+.logo{font-family:'Archivo Black'}.logo .a{color:var(--red)}
+.title{left:16px;right:16px;top:112px;font-family:'Archivo Black';text-transform:uppercase;line-height:.98;text-align:center;font-size:46px;opacity:0;z-index:10}
+.hl{position:relative;display:inline-block;z-index:1}
+.hl:after{content:"";position:absolute;left:-8px;right:-8px;top:40%;bottom:-6%;background:var(--yel);z-index:-1;transform-origin:left center;transform:rotate(-2deg) scaleX(var(--w,0));border-radius:3px}
+.lab{font-family:'Archivo Black';font-size:16px;padding:6px 12px;color:#fff;border-radius:4px;opacity:0;white-space:nowrap}
+.stamp{font-family:'Archivo Black';color:#C7261F;border:5px solid #C7261F;padding:6px 14px;border-radius:8px;background:var(--paper);opacity:0;white-space:nowrap;text-align:center}
+.card{background:#fff;border:3px solid var(--ink);box-shadow:8px 8px 0 var(--ink);opacity:0}
+.res{left:30px;right:30px;padding:20px;display:flex;align-items:center;gap:18px}
+.res .big{width:110px;height:110px;flex:none;border-radius:14px;color:#fff;font-family:'Archivo Black';font-size:80px;display:flex;align-items:center;justify-content:center;border:4px solid var(--ink)}
+.res .k{font-family:'Special Elite';font-size:16px}
+.res .n{font-family:'Archivo Black';font-size:24px;line-height:1.05;text-transform:uppercase;margin:4px 0}
+.res .d{font-weight:800;font-size:17px}
+.news{left:26px;right:26px;top:300px;padding:0 0 22px;overflow:hidden}
+.news .mast{color:#fff;font-family:'Archivo Black';font-size:21px;letter-spacing:1px;padding:12px 18px;display:flex;justify-content:space-between;align-items:center}
+.news .mast small{font-family:'Special Elite';font-size:13px;letter-spacing:0}
+.news .hd{font-family:'Archivo Black';font-size:38px;line-height:1.02;padding:20px 20px 8px;text-transform:uppercase}
+.news .sub{padding:0 20px;font-size:17px;color:#555;font-weight:500}
+.board{left:40px;right:40px;top:330px;background:var(--ink);border-radius:16px;padding:24px 18px;color:#fff;opacity:0;box-shadow:8px 8px 0 #000}
+.board .row{display:flex;align-items:center;justify-content:space-between}
+.board .nm{font-family:'Archivo Black';font-size:18px;width:120px;text-align:center}
+.digit{width:96px;height:120px;background:#2a2a30;border-radius:10px;font-family:'Archivo Black';font-size:96px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.digit:after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:#000}
+.colon{font-family:'Archivo Black';font-size:60px}
+.bub{left:34px;right:34px;top:420px;padding:18px;font-size:22px;font-weight:800;opacity:0}
+.bar{position:absolute;height:34px;border:3px solid var(--ink);border-radius:6px;background:repeating-linear-gradient(90deg,#C7261F 0 40px,#fff 40px 80px);transform-origin:20px 50%}
+</style></head><body>
+<div id="vign"></div><div id="grain"></div><div id="flash"></div>
+<div class="abs top tw"><span><b class="logo"><span class="a">ZWEI</span>LAND</b> · FOLGE 3 · ERGEBNIS #1</span></div>
+
+<div class="abs title" id="t0">Runde 1 ist<br><span class="hl">entschieden</span></div>
+<div class="abs title" id="t1" style="font-size:38px">Abstimmung #1:<br><span class="hl">Einkommensteuer</span></div>
+<div class="abs title" id="t2">Das <span class="hl">Ergebnis</span></div>
+<div class="abs title" id="t3">Das <span class="hl">Schicksalsrad</span></div>
+<div class="abs title" id="t4">Linksland:<br><span class="hl">Was glaubst du?</span></div>
+<div class="abs title" id="t5">Linksland-<br><span class="hl">Kurier</span></div>
+<div class="abs title" id="t6">Jetzt<br><span class="hl">Rechtsland</span></div>
+<div class="abs title" id="t7">Rechtsland-<br><span class="hl">Rundschau</span></div>
+<div class="abs title" id="t8">Der <span class="hl">Spielstand</span></div>
+<div class="abs title" id="t9">Wer hat besser<br><span class="hl">entschieden?</span></div>
+<div class="abs title" id="t10">Aber<br><span class="hl">Moment…</span></div>
+<div class="abs title" id="t11">Freitag:<br><span class="hl">Abstimmung #2</span></div>
+<div class="abs title" id="t12" style="font-size:40px">Folg mir &amp;<br><span class="hl">stimm mit ab</span></div>
+
+<svg class="abs" id="mapL" viewBox="0 0 740 1000"><path id="pL" fill="#E0312B"/></svg>
+<svg class="abs" id="mapR" viewBox="0 0 740 1000"><path id="pR" fill="#17171B"/></svg>
+<div class="abs lab" id="labL" style="background:var(--red);left:82px;top:735px">LINKSLAND</div>
+<div class="abs lab" id="labR" style="background:var(--ink);left:334px;top:735px">RECHTSLAND</div>
+<div class="abs stamp" id="hk1" style="font-size:44px;left:40px;top:330px;width:200px;color:#2E9E5B;border-color:#2E9E5B">1:0</div>
+<div class="abs stamp" id="hk2" style="font-size:36px;left:300px;top:540px;width:200px">KNAPP!</div>
+<div id="bags"></div>
+<div class="abs stamp" id="kasse" style="font-size:30px;left:300px;top:340px;width:210px;color:#17171B;border-color:#17171B">KASSE: 0 €</div>
+
+<div class="abs card res" id="rL" style="top:290px"><div class="big" style="background:var(--red)">C</div><div><div class="k">🔴 LINKSLAND WÄHLT</div><div class="n">Starke Schultern<br>tragen mehr</div><div class="d">53 % ab 85.000 €</div></div></div>
+<div class="abs card res" id="rR" style="top:500px"><div class="big" style="background:var(--ink)">B</div><div><div class="k">⚫ RECHTSLAND WÄHLT</div><div class="n">Leistung soll<br>sich lohnen</div><div class="d">42 % erst ab 100.000 €</div></div></div>
+
+<div class="abs" id="wheelWrap" style="left:60px;top:300px;width:420px;height:420px;opacity:0">
+<div class="abs" style="left:190px;top:-20px;width:0;height:0;border-left:20px solid transparent;border-right:20px solid transparent;border-top:44px solid #17171B;z-index:3"></div>
+<div id="wheel" class="abs" style="left:0;top:0;width:420px;height:420px"></div></div>
+<div class="abs lab" id="wLab" style="text-align:center;z-index:4">LINKSLAND</div>
+<div class="abs stamp" id="sErf" style="font-size:52px;left:110px;top:450px;width:320px;color:#2E9E5B;border-color:#2E9E5B;z-index:6">ERFOLG</div>
+<div class="abs stamp" id="sNeb" style="font-size:40px;left:70px;top:455px;width:400px;color:#E07B12;border-color:#E07B12;z-index:6">NEBENWIRKUNG</div>
+<div class="abs stamp" id="sKnapp" style="font-size:26px;left:300px;top:545px;width:170px;z-index:7">KNAPP!</div>
+
+<div class="abs card news" id="nL"><div class="mast" style="background:var(--red)">LINKSLAND-KURIER <small>Sonderausgabe</small></div><div class="hd">Erfolg! Die Mitte hat mehr im Portemonnaie 💶</div><div class="sub">Gutverdiener meckern – bleiben aber.</div></div>
+<div class="abs card news" id="nR"><div class="mast" style="background:var(--ink)">RECHTSLAND-RUNDSCHAU <small>Sonderausgabe</small></div><div class="hd">Freibad zu – aber wenigstens weniger Steuern! 🩳</div><div class="sub">Straßen bleiben kaputt. Knapp am Desaster vorbei.</div></div>
+
+<div class="abs board" id="board"><div class="row"><div class="nm" style="color:#ff5a4e">LINKS-<br>LAND</div><div class="digit" id="dL">0</div><div class="colon">:</div><div class="digit" id="dR">0</div><div class="nm">RECHTS-<br>LAND</div></div></div>
+
+<div class="abs card bub" id="bub"><div style="font-size:13px;color:#777;font-weight:500;margin-bottom:6px">Kommentare 👇</div>🔴 oder ⚫ – wer hat besser entschieden?</div>
+
+<div class="abs stamp" id="sWeg" style="font-size:46px;left:30px;top:330px;width:480px;color:#17171B;border-color:#17171B;z-index:6">WEGZUGSTEUER</div>
+<div class="abs tw" id="wegSub" style="left:0;right:0;top:450px;text-align:center;font-size:28px;opacity:0;z-index:6">Wer geht, <b style="font-family:'Archivo Black'">muss zahlen.</b></div>
+<div class="abs" id="post" style="left:56px;top:560px;width:22px;height:120px;background:var(--ink);border-radius:4px;opacity:0"></div>
+<div class="bar" id="bar" style="left:56px;top:560px;width:440px;opacity:0"></div>
+<div class="abs stamp" id="sFr" style="font-size:44px;left:110px;top:700px;width:320px">FREITAG</div>
+<div class="abs" id="fol" style="left:155px;top:620px;width:230px;background:var(--red);color:#fff;font-family:'Archivo Black';font-size:26px;text-align:center;padding:14px 0;border-radius:12px;border:3px solid var(--ink);box-shadow:6px 6px 0 var(--ink);opacity:0">+ FOLGEN</div>
+
+<script>
+const D=DPATH;
+document.getElementById('pL').setAttribute('d',D);document.getElementById('pR').setAttribute('d',D);
+const $=id=>document.getElementById(id);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const seg=(t,a,b)=>cl((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3);
+const eq=x=>1-Math.pow(1-x,4);
+const eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const eb=x=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const lerp=(a,b,p)=>a+(b-a)*p;
+let seed=21;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+
+const S={hook:0,hk1:1.2,hk2:2.6,t1:4.5,t2:8.5,rL:9.3,rR:13.5,t3:18,t4:21,spinL:[21.8,25.2],erf:25.3,t5:26.5,t6:31,spinR:[31.6,37.0],neb:37.1,knapp:37.6,t7:39,t8:43.5,flip:44.3,t9:47,t10:50,bags:50.6,kasse:53.0,t11:55,weg:55.8,wegSub:56.6,bar:59.6,t12:61.5,fr:62.4,END:65};
+window.S=S;
+
+// Rad mit neuer Verteilung
+const SEGS=[["VOLLTREFFER",15,"#2E9E5B"],["ERFOLG",20,"#8CCB6B"],["NICHTS",10,"#E9E2D0"],["NEBENWIRKUNG",30,"#F2A33A"],["DESASTER",25,"#C7261F"]];
+(function(){const R=200,cx=210,cy=210;let a=0,s='<svg width="420" height="420" viewBox="0 0 420 420">';
+for(const [n,p,c] of SEGS){const sw=p*3.6,a1=a*Math.PI/180,a2=(a+sw)*Math.PI/180;
+s+=`<path d="M${cx},${cy}L${cx+R*Math.cos(a1)},${cy+R*Math.sin(a1)}A${R},${R} 0 ${sw>180?1:0} 1 ${cx+R*Math.cos(a2)},${cy+R*Math.sin(a2)}Z" fill="${c}" stroke="#17171B" stroke-width="4"/>`;
+const m=a+sw/2,tx=cx+R*.6*Math.cos(m*Math.PI/180),ty=cy+R*.6*Math.sin(m*Math.PI/180),mm=((m%360)+360)%360,rot=(mm>90&&mm<270)?m+180:m;
+s+=`<text x="${tx}" y="${ty}" font-family="Archivo Black" font-size="${p<=10?13:15}" text-anchor="middle" dominant-baseline="middle" fill="${(c=='#2E9E5B'||c=='#C7261F')?'#fff':'#17171B'}" transform="rotate(${rot} ${tx} ${ty})">${n}</text>`;a+=sw;}
+for(let i=0;i<20;i++){const q=i*18*Math.PI/180;s+=`<circle cx="${cx+(R-8)*Math.cos(q)}" cy="${cy+(R-8)*Math.sin(q)}" r="3.5" fill="#17171B"/>`}
+s+=`<circle cx="${cx}" cy="${cy}" r="26" fill="#17171B"/><circle cx="${cx}" cy="${cy}" r="10" fill="#FFD23F"/></svg>`;$('wheel').innerHTML=s})();
+// Ziel: Zeiger oben (-90°) zeigt auf Winkel theta = -90 - rot
+// Linksland: theta=100 (Erfolg 54..126), Uhrzeigersinn
+const L0=0,L1=-190+4*360;
+// Rechtsland: theta=267 (3° vor Desaster bei 270), gegen den Uhrzeigersinn, kriecht ans Rot heran
+const R1=12,R0=R1+3.5*360;
+window.wheelRot=t=>{
+ if(t<S.t6) return lerp(L0,L1,eo(seg(t,S.spinL[0],S.spinL[1])));
+ return lerp(R0,R1,1-Math.pow(1-seg(t,S.spinR[0],S.spinR[1]),5));};
+
+// Koffer
+const BAGS=[];for(let i=0;i<7;i++){const el=document.createElement('div');el.className='abs';el.style.fontSize='48px';el.textContent='🧳';$('bags').appendChild(el);
+ BAGS.push({el,t:S.bags+i*0.28,y:460+rnd()*200,x0:60+rnd()*120});}
+window.BAG_T=BAGS.map(b=>b.t);
+
+function title(id,a,b,t){const el=$(id);const pin=seg(t,a,a+.3),pout=seg(t,b-.2,b);
+const o=t<a||t>b?0:Math.min(pin,1-pout);el.style.opacity=o;
+el.style.transform=`translateY(${(1-eb(pin))*30-pout*20}px) scale(${0.92+0.08*eo(pin)})`;
+el.querySelectorAll('.hl').forEach(h=>h.style.setProperty('--w',eo(seg(t,a+.5,a+.9))));}
+function stamp(el,t0,t,rot,keep=99,fade=0.2){const p=seg(t,t0,t0+.18);const vis=t>=t0&&t<t0+keep;
+el.style.opacity=vis?Math.min(1,p*3)*(1-seg(t,t0+keep-fade,t0+keep)):0;el.style.transform=`rotate(${rot}deg) scale(${lerp(2.2,1,eo(p))})`;}
+function place(el,x,y,w,o=1,rot=0){el.style.left=(x-w/2)+'px';el.style.top=y+'px';el.style.width=w+'px';el.style.height=(w*1000/740)+'px';el.style.opacity=o;el.style.transform=`rotate(${rot}deg)`}
+function card(el,a,b,t,from=620){const pin=seg(t,a,a+.45),pout=seg(t,b-.3,b);const vis=t>=a&&t<b;
+ el.style.opacity=vis?1:0;el.style.transform=`translateX(${(1-eo(pin))*from-eio(pout)*620}px) rotate(${(1-eo(pin))*6-eio(pout)*6}deg)`;}
+
+window.render=function(t){
+ $('grain').style.transform=`translate(${(Math.floor(t*12)*37)%40-20}px,${(Math.floor(t*12)*53)%40-20}px)`;
+ title('t0',0,S.t1,t);title('t1',S.t1,S.t2,t);title('t2',S.t2,S.t3,t);title('t3',S.t3,S.t4,t);title('t4',S.t4,S.t5,t);
+ title('t5',S.t5,S.t6,t);title('t6',S.t6,S.t7,t);title('t7',S.t7,S.t8,t);title('t8',S.t8,S.t9,t);title('t9',S.t9,S.t10,t);
+ title('t10',S.t10,S.t11,t);title('t11',S.t11,S.t12,t);title('t12',S.t12,S.END+1,t);
+ // Karten: Hook + Intro (0..8.5), Koffer-Szene (50..55), Ende (61.5..)
+ let mo=0,ml={x:140,y:420,w:220,r:-4},mr={x:400,y:420,w:220,r:4};
+ if(t<S.t2){mo=eo(seg(t,0,.35))*(1-seg(t,S.t2-.25,S.t2));if(t<S.t1){mr.x+=Math.sin(t*40)*(t>S.hk2&&t<S.hk2+.35?4:0)}}
+ else if(t>=S.t10&&t<S.t11){mo=eo(seg(t,S.t10,S.t10+.4))*(1-seg(t,S.t11-.25,S.t11));ml={x:130,y:400,w:200,r:-4};mr={x:410,y:400,w:200,r:4};}
+ else if(t>=S.t12){mo=eo(seg(t,S.t12,S.t12+.4));ml={x:140,y:280,w:190,r:-4};mr={x:400,y:280,w:190,r:4};}
+ place($('mapL'),ml.x,ml.y,ml.w,mo,ml.r);place($('mapR'),mr.x,mr.y,mr.w,mo,mr.r);
+ const labO=(t>=S.t1&&t<S.t2)?eo(seg(t,S.t1+.3,S.t1+.6))*(1-seg(t,S.t2-.25,S.t2)):0;$('labL').style.opacity=labO;$('labR').style.opacity=labO;
+ stamp($('hk1'),S.hk1,t,-8,S.t1-S.hk1);stamp($('hk2'),S.hk2,t,7,S.t1-S.hk2);
+ // Ergebnis
+ card($('rL'),S.rL,S.t3,t,-620);card($('rR'),S.rR,S.t3,t);
+ // Rad
+ const W=$('wheelWrap');const inA=seg(t,S.t3,S.t3+.4),outA=seg(t,S.t8-.25,S.t8);
+ const wVis=(t>=S.t3&&t<S.t5)||(t>=S.t6&&t<S.t7);
+ let wo=0;if(t>=S.t3&&t<S.t5)wo=Math.min(eo(inA),1-seg(t,S.t5-.25,S.t5));if(t>=S.t6&&t<S.t7)wo=Math.min(eo(seg(t,S.t6,S.t6+.35)),1-seg(t,S.t7-.25,S.t7));
+ W.style.opacity=wVis?wo:0;W.style.transform=`scale(${0.6+0.4*eb(t<S.t6?inA:seg(t,S.t6,S.t6+.4))})`;
+ $('wheel').style.transform=`rotate(${wheelRot(t)}deg)`;
+ const wl=$('wLab');if(t>=S.t4&&t<S.t5){wl.textContent='LINKSLAND';wl.style.background='#E0312B';wl.style.opacity=eo(seg(t,S.t4,S.t4+.3))*(1-seg(t,S.t5-.25,S.t5));}
+ else if(t>=S.t6&&t<S.t7){wl.textContent='RECHTSLAND';wl.style.background='#17171B';wl.style.opacity=eo(seg(t,S.t6,S.t6+.3))*(1-seg(t,S.t7-.25,S.t7));}else wl.style.opacity=0;
+ wl.style.top='222px';wl.style.left='170px';wl.style.width='200px';
+ stamp($('sErf'),S.erf,t,-8,S.t5-S.erf);stamp($('sNeb'),S.neb,t,-6,S.t7-S.neb);stamp($('sKnapp'),S.knapp,t,9,S.t7-S.knapp);
+ // Spannung: Zoom während Rechtsland kriecht
+ const creep=seg(t,S.spinR[1]-2.2,S.spinR[1]);if(t>=S.t6&&t<S.neb){W.style.transform=`scale(${1+0.08*creep+Math.sin(t*9)*0.004*creep})`;}
+ $('flash').style.opacity=t>=S.neb&&t<S.neb+.35?0.25*(1-seg(t,S.neb,S.neb+.35)):0;
+ // Zeitungen
+ card($('nL'),S.t5+.2,S.t6,t);card($('nR'),S.t7+.2,S.t8,t);
+ // Spielstand
+ const bp=seg(t,S.t8,S.t8+.4);const B=$('board');B.style.opacity=t>=S.t8&&t<S.t9?eo(bp)*(1-seg(t,S.t9-.25,S.t9)):0;B.style.transform=`scale(${0.8+0.2*eb(bp)})`;
+ const fp=seg(t,S.flip,S.flip+.3);$('dL').textContent=t<S.flip+.15?'0':'1';$('dL').style.transform=`scaleY(${Math.abs(Math.cos(fp*Math.PI))})`;$('dL').style.color=t>=S.flip+.15?'#FFD23F':'#fff';
+ // Kommentar
+ const cp=seg(t,S.t9+.3,S.t9+.6);$('bub').style.opacity=t>=S.t9&&t<S.t10?eo(cp)*(1-seg(t,S.t10-.2,S.t10)):0;$('bub').style.transform=`translateY(${(1-eo(cp))*30}px)`;
+ // Koffer wandern nach Rechtsland
+ BAGS.forEach(b=>{const q=seg(t,b.t,b.t+1.6);const vis=t>=b.t&&t<S.t11;b.el.style.opacity=vis?Math.min(1,q*5)*(1-seg(t,S.t11-.25,S.t11)):0;
+   b.el.style.left=lerp(b.x0,b.x0+260,eio(q))+'px';b.el.style.top=(b.y-Math.abs(Math.sin(q*Math.PI*4))*10)+'px';});
+ stamp($('kasse'),S.kasse,t,6,S.t11-S.kasse);
+ // Wegzugsteuer
+ stamp($('sWeg'),S.weg,t,-4,S.t12-S.weg);
+ const wp=seg(t,S.wegSub,S.wegSub+.3);$('wegSub').style.opacity=t>=S.wegSub&&t<S.t12?eo(wp)*(1-seg(t,S.t12-.2,S.t12)):0;
+ const pv=t>=S.t11+.4&&t<S.t12;const po=pv?eo(seg(t,S.t11+.4,S.t11+.8))*(1-seg(t,S.t12-.2,S.t12)):0;
+ $('post').style.opacity=po;$('bar').style.opacity=po;
+ const drop=seg(t,S.bar-.35,S.bar);const ang=t<S.bar-.35?-80:lerp(-80,0,drop*drop);const bounce=t>=S.bar?Math.sin(seg(t,S.bar,S.bar+.4)*Math.PI*2)*4*(1-seg(t,S.bar,S.bar+.4)):0;
+ $('bar').style.transform=`rotate(${ang-bounce}deg)`;
+ $('flash').style.opacity=Math.max(parseFloat($('flash').style.opacity)||0,t>=S.bar&&t<S.bar+.3?0.18*(1-seg(t,S.bar,S.bar+.3)):0);
+ // Ende
+ const fo=seg(t,S.t12+.6,S.t12+.9);$('fol').style.opacity=t>=S.t12+.6?1:0;$('fol').style.transform=`scale(${eb(fo)*(1+0.05*Math.sin(Math.max(0,t-S.t12-1.2)*7)*(t>S.t12+1.2?1:0))})`;
+ $('fol').style.top='560px';
+ stamp($('sFr'),S.fr,t,-6);
+};
+render(0);
+</script></body></html>
