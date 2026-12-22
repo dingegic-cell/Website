@@ -1,3 +1,10 @@
+--- GUELTIG: Neuer Dreh (Verteilung 15/20/10/30/25) ---
+Zeit: 2026-12-22T18:42:10
+Neue Verteilung: 0-14 Volltreffer | 15-34 Erfolg | 35-44 Nichts passiert | 45-74 Nebenwirkung | 75-99 Desaster
+LINKSLAND (Option C): Zufallszahl 31 -> ERFOLG
+RECHTSLAND (Option B): Zufallszahl 72 -> NEBENWIRKUNG
+
+--- Erster Dreh (alte Verteilung 10/25/30/25/10), auf Wunsch verworfen ---
 Zeit: 2026-12-22T18:38:48
 Felder: 0-9 Volltreffer | 10-34 Erfolg | 35-64 Nichts passiert | 65-89 Nebenwirkung | 90-99 Desaster
 LINKSLAND (Option C): Zufallszahl 77 -> NEBENWIRKUNG
